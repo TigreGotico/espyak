@@ -793,3 +793,24 @@ def test_parse_roman_rejects():
     # "mix" DOES parse (=1009) but is rejected downstream by max_roman; the parser only
     # validates notation, the language's min/max_roman bounds the accepted value.
     assert parse_roman("mix") == 1009
+
+
+# A pronounced symbol suffixed to a number ("42%") is not clause punctuation: it is split
+# off and spoken AFTER the number, matching espeak's order.
+@pytest.mark.parametrize("num", ["42%", "50%", "100%", "0%", "1%",
+                                 "3.5%", "1.5%", "0.5%"])
+def test_percent_after_number_matches_oracle(en, oracle, num):
+    assert en.phonemize(num) == oracle(num, "en")
+
+
+@pytest.mark.parametrize("num", ["42%", "50%", "3.5%"])
+def test_percent_number_not_dropped(en, num):
+    """Guard without the oracle: neither the number nor the symbol may vanish."""
+    got = en.phonemize(num)
+    assert got.strip(), "rendered empty: %r" % num
+    assert "sˈɛnt" in got, "percent not spoken in %r: %r" % (num, got)
+
+
+# A lone symbol keeps its ordinary lookup.
+def test_lone_percent_matches_oracle(en, oracle):
+    assert en.phonemize("%") == oracle("%", "en")
