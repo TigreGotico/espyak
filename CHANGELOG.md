@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.4a2](https://github.com/TigreGotico/espyak/tree/0.0.4a2) (2026-11-28)
+
+[Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.4a1...0.0.4a2)
+
+**Merged pull requests:**
+
+- ci: add the informational docs standard check [\#21](https://github.com/TigreGotico/espyak/pull/21) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.4a1](https://github.com/TigreGotico/espyak/tree/0.0.4a1) (2026-11-26)
 
 [Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.3a4...0.0.4a1)
