@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.0.4a2](https://github.com/TigreGotico/espyak/tree/0.0.4a2) (2026-11-28)
+
+[Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.4a1...0.0.4a2)
+
+**Merged pull requests:**
+
+- ci: add the informational docs standard check [\#21](https://github.com/TigreGotico/espyak/pull/21) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.0.4a1](https://github.com/TigreGotico/espyak/tree/0.0.4a1) (2026-11-26)
+
+[Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.3a4...0.0.4a1)
+
+**Merged pull requests:**
+
+- fix: isolate a symbol that has a spoken name as its own word [\#14](https://github.com/TigreGotico/espyak/pull/14) ([JarbasAl](https://github.com/JarbasAl))
+
+## [0.0.3a4](https://github.com/TigreGotico/espyak/tree/0.0.3a4) (2026-11-26)
+
+[Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.3a3...0.0.3a4)
+
+**Merged pull requests:**
+
+- ci: replace the deprecated set-output command [\#18](https://github.com/TigreGotico/espyak/pull/18) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.0.3a3](https://github.com/TigreGotico/espyak/tree/0.0.3a3) (2026-09-26)
+
+[Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.3a2...0.0.3a3)
+
+**Merged pull requests:**
+
+- chore\(deps\): update actions/checkout action to v7 [\#3](https://github.com/TigreGotico/espyak/pull/3) ([renovate[bot]](https://github.com/apps/renovate))
+
 ## [0.0.3a2](https://github.com/TigreGotico/espyak/tree/0.0.3a2) (2026-07-30)
 
 [Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.3a1...0.0.3a2)
