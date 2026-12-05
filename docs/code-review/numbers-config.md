@@ -163,7 +163,7 @@ Retained as RESOLVED notes:
 
 1. **`pl` `stress_flags = S_FINAL_DIM_ONLY` (0x06)** - present (with `regression=0x9`,
    `set_letter_bits('y')`, `max_initial_consonants=7`). Polish unstressed final syllables
-   are marked diminished as in C. pl is 100% in the audit.
+   are marked diminished as in C.
 
 2. **`sr` / `hr` / `bs` `regression = 0x3` (LOPT_REGRESSIVE_VOICING)** - present on all
    three (with `max_initial_consonants=5`). Note the residual sr/hr/bs `uxd`/`xba`
@@ -198,21 +198,21 @@ ordinal specifics. This is the same coverage gap as §2, surfaced per language.
 The high-value gaps - `nb`, `id`, `ia`, `om`, `sw`, `tn`, `kl`,
 `fa` - have `LANGS` entries (commit `c669b9a`): nb `1L`+`y`-vowel, id ms-block flags, ia
 es-block flags, om `S_FINAL_LONG`, sw/tn final-dim flags, kl `STRESSPOSN_GREENLANDIC`+
-`S_NO_AUTO_2`. All of those are at or near 100% in the audit.
+`S_NO_AUTO_2`.
 
 The remaining no-entry languages fall through to `DEFAULTS` (English-like 2R, flags=0) but
 are low-value: most are tonal/number-disabled or already correct by default.
 
 | Lang | C arm sets | Status |
 | --- | --- | --- |
-| **gn** (Guarani) | `stress_rule=1R` (final) | no entry, but 100% in the audit (final-stress reached by default for the sampled words) |
+| **gn** (Guarani) | `stress_rule=1R` (final) | no entry (final stress is the default) |
 | **zh** (Chinese compat) | `stress_rule=1R`, `S_NO_DIM`, `NUM2_ZERO_TENS` | no entry - `cmn` is the live Chinese config, zh is a back-compat alias |
 | **hak** (Hakka) | `S_NO_DIM`, `tone_numbers=1` | no entry - tone-number Chinese variant |
-| **mt** (Maltese) | `2R` (== default), encoding, numbers | no entry - stress correct by default (98.6% in the audit, fails are abbreviation/voicing) |
+| **mt** (Maltese) | `2R` (== default), encoding, numbers | no entry - stress correct by default |
 | **ky** (Kyrgyz) | `numbers = NUM_DEFAULT` only | no entry - the ky fails are a missing leading-secondary stress arm, not a config flag |
 | **ltg** (Latgalian) | shares **lv** block | no entry - low (lv alias) |
 | **mi, qu, th, uz, xex** | `numbers = 0` (disabled until _list complete in espeak itself) | no entry - espeak itself leaves these incomplete |
-| **yue** (Cantonese) | shares cmn/zh tone block | no entry - 100% in the audit |
+| **yue** (Cantonese) | shares cmn/zh tone block | no entry |
 
 ---
 
@@ -230,7 +230,7 @@ are low-value: most are tonal/number-disabled or already correct by default.
   surfaced per-language (mr/py/it/ro in the audit, plus every entry lacking a `numbers`
   key), see `remaining-gaps.md` (D).
 - **Missing-entry gaps RESOLVED:** nb, id, ia, om, sw, tn, kl, fa have `LANGS` keys.
-  Remaining no-entry (low value, at/near 100% or tonal/disabled): gn, zh, hak, mt, ky,
+  Remaining no-entry (low value, or tonal/disabled): gn, zh, hak, mt, ky,
   ltg, mi, qu, th, uz, xex, yue.
 
 ---

@@ -19,7 +19,7 @@ Two modes:
 
 - **`G2P(lang)` (default, `force_compat=False`)** - the linguistically correct G2P. It may
   deviate from espeak-ng exactly at the entries below.
-- **`G2P(lang, force_compat=True)`** - byte-for-byte espeak-ng, bugs included. The parity
+- **`G2P(lang, force_compat=True)`** - the mode that copies espeak-ng, bugs included. Some outputs still differ: `buenos días` (es) gives `d` where espeak-ng gives `ð`. The parity
   audit (`test/parity_audit.py`) runs in this mode, so "parity %" measures bug-exact
   fidelity.
 
