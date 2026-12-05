@@ -30,7 +30,7 @@ A second structural difference: espeak runs the programs once, inside `MakePhone
 later from the final list, where `WritePhMnemonic` re-runs the program with `control=0`
 (no changes, IPA-name only). espyak folds both into `Interpreter.run`: **pass 1** applies
 ChangePhoneme/Insert/Append/ipa over the list, **pass 2** (`_ipa_only=True`) re-runs only
-`ipa`/`RETURN`/`CALL` against the now-final list so context-dependent `ipa` overrides see
+`ipa`/`RETURN`/`CALL` against the final list so context-dependent `ipa` overrides see
 post-ChangePhoneme neighbours. This two-pass `ipa_only` design has no single C counterpart
 but reproduces the C ordering (changes settle first, IPA names computed against the final
 list), see the `operab opəʁ` / `da @-` comment at phoneme_program.py:205-211. Justified.

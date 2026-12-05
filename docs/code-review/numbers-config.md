@@ -158,14 +158,14 @@ fine-grained letter-classification divergence, not a stress/number one.
 
 ### POTENTIAL-BUG - both RESOLVED
 
-The two stress/voicing fields flagged in an earlier pass are now set (commit `c669b9a`).
+The two stress/voicing fields are set (commit `c669b9a`).
 Retained as RESOLVED notes:
 
-1. **`pl` `stress_flags = S_FINAL_DIM_ONLY` (0x06)** - now present (with `regression=0x9`,
+1. **`pl` `stress_flags = S_FINAL_DIM_ONLY` (0x06)** - present (with `regression=0x9`,
    `set_letter_bits('y')`, `max_initial_consonants=7`). Polish unstressed final syllables
    are marked diminished as in C. pl is 100% in the audit.
 
-2. **`sr` / `hr` / `bs` `regression = 0x3` (LOPT_REGRESSIVE_VOICING)** - now present on all
+2. **`sr` / `hr` / `bs` `regression = 0x3` (LOPT_REGRESSIVE_VOICING)** - present on all
    three (with `max_initial_consonants=5`). Note the residual sr/hr/bs `uxd`/`xba`
    voicing-assimilation fails in `remaining-gaps.md` (C) are a `SetRegressiveVoicing` detail
    in `phonemelist.c`, not this config flag.
@@ -195,8 +195,8 @@ ordinal specifics. This is the same coverage gap as §2, surfaced per language.
 
 ## 5. Missing `LANGS` entry but **has** a `tr_languages.c` arm (latent gaps)
 
-The high-value gaps flagged in an earlier pass - `nb`, `id`, `ia`, `om`, `sw`, `tn`, `kl`,
-`fa` - now have `LANGS` entries (commit `c669b9a`): nb `1L`+`y`-vowel, id ms-block flags, ia
+The high-value gaps - `nb`, `id`, `ia`, `om`, `sw`, `tn`, `kl`,
+`fa` - have `LANGS` entries (commit `c669b9a`): nb `1L`+`y`-vowel, id ms-block flags, ia
 es-block flags, om `S_FINAL_LONG`, sw/tn final-dim flags, kl `STRESSPOSN_GREENLANDIC`+
 `S_NO_AUTO_2`. All of those are at or near 100% in the audit.
 
@@ -220,7 +220,7 @@ are low-value: most are tonal/number-disabled or already correct by default.
 
 - **constants.py:** 0 deviations (faithful 1:1 with `translate.h`).
 - **POTENTIAL-BUG:** 0 outstanding - both prior flags (`pl` stress_flags, `sr`/`hr`/`bs`
-  regression) are now set.
+  regression) are set.
 - **JUSTIFIED:** the implemented-path number subset, the trimmed per-language
   `numbers` bitfields, voice-file stress-rule enrichment (eu et al.), and the
   Python-only `sa`/`haw` entries.
@@ -229,7 +229,7 @@ are low-value: most are tonal/number-disabled or already correct by default.
   vigesimal, zero-hundred, the Devanagari-numeral path, the `$N` dollar fraction)  - 
   surfaced per-language (mr/py/it/ro in the audit, plus every entry lacking a `numbers`
   key), see `remaining-gaps.md` (D).
-- **Missing-entry gaps RESOLVED:** nb, id, ia, om, sw, tn, kl, fa now have `LANGS` keys.
+- **Missing-entry gaps RESOLVED:** nb, id, ia, om, sw, tn, kl, fa have `LANGS` keys.
   Remaining no-entry (low value, at/near 100% or tonal/disabled): gn, zh, hak, mt, ky,
   ltg, mi, qu, th, uz, xex, yue.
 

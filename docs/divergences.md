@@ -133,7 +133,7 @@ default.
 want-endings so a further suffix can be stripped (translateword.c:496-505), and that
 re-translation runs the rules with `FLAG_SUFFIX_REMOVED`. Under that flag, a word-initial
 prefix rule can win the match: the stems `nadelig`/`nalatig` open with the removable `na`
-prefix (`_) na (C@@P2 → nˈaː`), which now matches as a two-letter `SUFX_P` ending, and
+prefix (`_) na (C@@P2 → nˈaː`), which matches as a two-letter `SUFX_P` ending, and
 `TranslateRules` returns empty body phonemes with `nˈaː` carried in `end_phonemes` and
 `SUFX_P` set. Because `SUFX_P` is set, espeak's loop performs no further `RemoveEnding` and
 never re-appends the stem body, so `AppendPhonemes` yields only that `na`-prefix fragment

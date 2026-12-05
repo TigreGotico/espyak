@@ -111,7 +111,7 @@ espeak's points are an integer that selects the winning rule via **last-best-win
 | RULE_CAPITAL | `+1` (C 1973) | PY 1427 | OK |
 | `'.'` (dot-before) | `+50` (C 1977-1986) | PY 1661-1671 | OK - ported, scans back to word-start, `+50` if a `.` precedes |
 | `'-'` | `22 - distance_right`, FLAG_HYPHEN (C 1989-1990) | PY 1444-1446 | OK |
-| RULE_SKIPCHARS `J)` | scan backwards (C 1995-2016) | PY 1616-1647 | OK - ported (backward skip to target byte / LETTERGP2 group), lv `L41J) e` narrow-vowel rules now fire |
+| RULE_SKIPCHARS `J)` | scan backwards (C 1995-2016) | PY 1616-1647 | OK - ported (backward skip to target byte / LETTERGP2 group), lv `L41J) e` narrow-vowel rules fire |
 | default: `RULE_SPACE -> +4`, else `21 - distance_left` (C 2019-2025) | PY 1449-1455 | OK |
 
 `_letter_group_no` (PY 1066) ports `LetterGroupNo` (`g = *p - 'A'; if (g < 0) g += 256`).
@@ -121,17 +121,16 @@ Matches.
 
 ## 3. Scoring-arm deviations
 
-> PB-1 through PB-4 below were flagged in an earlier pass and are now **ported** (commit
+> PB-1 through PB-4 below are **ported** (commit
 > `46e98d3` MatchRule del-fwd / tone-numbers digit / pre-dot, and the PRE-dollar part-end
-> fix). They are retained here as RESOLVED notes so the history of the scoring arms is
-> traceable. PB-5 (priority-stress gating) remains a documented design divergence.
+> fix). They are kept as RESOLVED notes. PB-5 (priority-stress gating) remains a documented design divergence.
 
 ### POTENTIAL-BUG-1 - RULE_DIGIT `tone_numbers` post branch - RESOLVED
 - **C ref:** `dictionary.c:1700-1704` (POST RULE_DIGIT): when `langopts.tone_numbers` is
   set, a `D` post-rule matches **even with no digit present** (`add_points = 20-distance_right; post_ptr--`).
-- **PY:** `_match_post` RULE_DIGIT now takes the `tr.config.get("tone_numbers")` arm (PY
+- **PY:** `_match_post` RULE_DIGIT takes the `tr.config.get("tone_numbers")` arm (PY
   ~1400) so a `D` post-rule in a tone-number table scores without a literal digit. The
-  `cmn`/`yue` tables now match.
+  `cmn`/`yue` tables match.
 
 ### POTENTIAL-BUG-2 - RULE_DEL_FWD forward-`e` deletion - RESOLVED
 - **C ref:** `dictionary.c:1814-1822` + `2322-2323` (`*match1.del_fwd = REPLACED_E`).
@@ -143,11 +142,11 @@ Matches.
 - **C ref:** `dictionary.c:1977-1986`: a `.` in the pre-context scans backward for any `.`
   earlier in the word and, if found, adds **+50**.
 - **PY:** the `ord(".")` arm of `_match_pre` (PY 1661-1671) scans back to the word-start
-  space and adds `+50` when a `.` precedes, abbreviation / dotted rules now win as in C.
+  space and adds `+50` when a `.` precedes, abbreviation / dotted rules win as in C.
 
 ### POTENTIAL-BUG-4 - PRE RULE_DOLLAR part-end - RESOLVED
 - **C ref:** `dictionary.c:1923-1929` (PRE RULE_DOLLAR → `DollarRule`).
-- **PY:** both `_match_post` and `_match_pre` RULE_DOLLAR (PY 1435, 1588) now pass a
+- **PY:** both `_match_post` and `_match_pre` RULE_DOLLAR (PY 1435, 1588) pass a
   well-defined `part_end` (`match_end_ptr`, the rule's match end per `dictionary.c:3030`),
   not the previously-undefined `post_ptr` - no NameError, and the `da el (l$p_alt` part-word
   lookup keys off the match end (`appel`), not the scanned post-context.
@@ -278,7 +277,7 @@ means "fail if set", else "fail if not set", `+1` on success. Matches exactly.
 
 - **MatchRule scoring:** every points arm verified equal to the C, **including** the two C
   quirks (PRE LETTERGP2 / NONALPHA using `distance_right`). RULE_DEL_FWD, PRE `'.'`, PRE
-  `J)`, and the `tone_numbers` no-digit branch are now all ported (§3 PB-1..4, §7), no
+  `J)`, and the `tone_numbers` no-digit branch are all ported (§3 PB-1..4, §7), no
   scoring arm is unimplemented.
 - **SetWordStress auto-secondary loop (PY 857-887 ↔ C 1281-1329):** verified line-by-line  - 
   `S_FINAL_NO_2`, `0x8000` (first-vowel), trochaic `(v-1)<=UNSTRESSED && (v+1)<=UNSTRESSED|…`,
@@ -287,7 +286,7 @@ means "fail if set", else "fail if not set", `+1` on success. Matches exactly.
   C 1378-1438) matches including `S_FINAL_DIM`/`S_NO_DIM`/`S_MID_DIM` and LOPT_IT_LENGTHEN.
 - **Stress-rule switch:** STRESSPOSN_2R/1R/3R/SYLCOUNT/1RH/1RU/1SL/EU/2LLH and
   STRESSPOSN_GREENLANDIC (kl) verified equal, **STRESSPOSN_ALL, S_FINAL_LONG, and the
-  S_FINAL_SPANISH an/ia/-ns arms** are the residue not ported (§7 - `om`/`ia` now set
+  S_FINAL_SPANISH an/ia/-ns arms** are the residue not ported (§7 - `om`/`ia` set
   S_FINAL_LONG / the es-block flags, so these affect a shrinking set).
 - **Priority `''` / `=`:** the priority-demotion is moved out of GetVowelStress and gated to
   `pt` (§3 PB-5), the `=` guard is a justified compensating change.
