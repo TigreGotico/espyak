@@ -1,6 +1,13 @@
 # Architecture
+<!-- agent-hint
+covers: the pipeline from text to phonemes, the module map, the rules that decide fidelity to espeak-ng, and the test harnesses
+source: espyak/api.py, espyak/dictionary.py, espyak/render.py, test/parity_audit.py
+generated: no
+verify: for f in api constants data_paths phoneme_tab rule_compiler dictionary phoneme_program language_data voice numbers render __main__; do test -f espyak/$f.py || exit 1; done; test -f test/sweep.py && test -f test/corpus_sweep.py && test -f test/parity_audit.py
+see: divergences.md
+-->
 
-`espyak` mirrors espeak-ng's grapheme-to-phoneme (G2P) front-end one module per espeak-ng
+This page gives the pipeline, the module map and the test harnesses of `espyak`. The package mirrors espeak-ng's grapheme-to-phoneme (G2P) front-end one module per espeak-ng
 translation unit, so each piece of behavior maps directly back to the reference.
 
 ## Pipeline
@@ -57,20 +64,33 @@ render → IPA / Kirshenbaum / stress / tie / separator
    reduction).
 7. **`numbers.c` language branches** and the **`phonSWITCH`** mid-word language switch.
 
+## Repository layout
+
+```
+espyak/            the engine, one module per espeak-ng translation unit (see the module map)
+  data/            bundled espeak-ng dictsource/, phsource/ and lang/ (the tag is in data/VERSION)
+docs/              this documentation; code-review/ holds the per-module reviews
+examples/          runnable usage scripts
+test/              unit tests, oracle fixtures, and the sweep, corpus and parity harnesses
+```
+
 ## Verification harness
 
-A pinned `espeak-ng 1.52.0` build is the reference ("oracle"): it is used only to generate
-the expected outputs in `test/fixtures/`, and the engine never calls it at runtime. The
-harnesses keep parity honest, and all run in `force_compat` mode (byte-for-byte espeak, bugs
-included):
+A pinned `espeak-ng 1.52.0` build is the reference ("oracle"). It generates the expected outputs in `test/` and the engine never calls it at runtime. The harnesses run in `force_compat` mode, which reproduces espeak-ng bugs on purpose:
 
-- `test/sweep.py N` - the first `N` headwords of every `dictsource/*_list` (free test cases),
-  diffed against `espeak-ng -q --ipa`. `test/report.md` holds the per-language rate.
-- `test/corpus_sweep.py` - real sentences across many languages.
-- `test/parity_audit.py [--cap N]` - every headword, every language: **99.71%**
-  (105 languages, `--cap 2000`), 59 at 100%. `--variants` audits the 22 sub-dialect voices
-  at **99.69%**. It writes a per-language table plus a JSONL of every mismatch, and the
-  residue is classified in `docs/remaining-gaps.md`.
+```bash
+pytest -q                                           # unit and fixture tests
+python test/sweep.py 25                             # first 25 headwords of every *_list, vs the oracle
+python test/corpus_sweep.py                         # real sentences across many languages
+python test/parity_audit.py --cap 2000              # every headword of every language
+python test/parity_audit.py --variants --cap 2000   # the same for the 22 sub-dialect variants
+```
+
+- `test/sweep.py N` compares the first `N` headwords of every `dictsource/*_list` with `espeak-ng -q --ipa` and writes `test/report.md`.
+- `test/corpus_sweep.py` runs a hand-built corpus of real sentences.
+- `test/parity_audit.py [--cap N]` tests every headword of every language, writes a per-language table and a JSONL file of every mismatch. `--variants` audits the dialect voices. [Remaining gaps](remaining-gaps.md) classifies the known mismatches.
+
+Every dictionary `*_list` headword is a free test case. No result file of these runs is committed, so this documentation states no pass rate.
 
 ---
-[← Usage](usage.md) · [Home](../README.md) · [Divergences →](divergences.md)
+[← About](about.md) · [Home](index.md) · [Divergences →](divergences.md)

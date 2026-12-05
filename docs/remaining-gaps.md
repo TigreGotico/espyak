@@ -1,32 +1,17 @@
-# Remaining gaps - how `force_compat` parity reached 100%
+# Remaining gaps in `force_compat` parity
+<!-- agent-hint
+covers: the known differences between espyak in force_compat mode and espeak-ng, grouped by cause
+source: test/parity_audit.py, espyak/dictionary.py, espyak/api.py
+generated: no
+verify: test -f test/parity_audit.py && grep -q 'force_compat' espyak/api.py && grep -q 'LookupDictList' docs/remaining-gaps.md
+see: ../README.md
+-->
 
-`espyak` is a clean-room Python port of espeak-ng. In `force_compat` mode it reproduces
-espeak-ng byte-for-byte, bugs included, and the headword parity audit measures exactly
-that. The audit is now at 100.00% (46228/46228, all 105 languages). This document is
-retained as the historical account of how the tail was closed. Every bucket below was
-ported feature by feature, and it also serves as the reference for the handful of espeak
-engine bugs that `force_compat` reproduces on purpose, with the default engine kept
-linguistically correct. No mismatch was ever a genuine formant-synthesis allophone: every
-"irreducible" or "synthesis" verdict that was actually re-attempted (sr/hr/bs `uxd`, la
-`pro`, ko, da `blokade`, and finally ru/pt/nl/ar) turned out to be a deterministic,
-reproducible mechanism.
+This page lists the known differences between `espyak` in `force_compat` mode and espeak-ng 1.52.0, grouped by cause, with the espeak-ng engine bugs that `force_compat` reproduces on purpose.
 
-## The number
+`force_compat` mode aims to reproduce espeak-ng byte for byte, bugs included, and `test/parity_audit.py` measures the headword agreement. `python test/parity_audit.py --cap 2000` compares every headword of every language that has a `_list` with the espeak-ng binary and prints the per-language table. No result file of that run is committed, so this page states no agreement figure. Each group below was traced to a deterministic mechanism of espeak-ng, not to formant synthesis.
 
-Full-headword audit (`test/parity_audit.py --cap 2000`, oracle = espeak-ng 1.52.0,
-`-q --ipa`, `force_compat=True`), all 105 languages with a `_list`:
-
-```
-OVERALL 46228 / 46228 = 100.00%   →   0 mismatches
-```
-
-All headwords now match: 105 of 105 languages at 100%. The historical A/B/C/D buckets
-below (a much larger tail, ~136 fails) were closed feature by feature: the phoneme-level
-language switch, the `LookupDictList` abbreviation / letter-name / symbol chain, per-language
-number flags plus the lakh/crore, Slavic-magnitude, leading-zero, and Roman-numeral number
-paths, symbol tokenization, clause-punctuation stripping, the two-level (`SetWordStress` +
-intonation-nucleus) stress model, cross-word regressive voicing, `phonSYLLABIC` stress-reset,
-and the phoneme-code rule-tie-break.
+## Engine bugs that `force_compat` reproduces
 
 The last four are genuine espeak engine bugs, reproduced under `force_compat` (the default
 engine keeps the linguistically correct reading), each gated on its exact trigger and
@@ -46,7 +31,7 @@ audit stays byte-exact.
 
 ---
 
-### (A) Phoneme-level language switch - **29**
+### (A) Phoneme-level language switch
 
 **The faithfulness gap.** espeak's `TranslateWord2` emits an in-band `phonSWITCH`
 phoneme and calls `SetTranslator2`, re-translating a foreign or unknown run in place on
@@ -58,9 +43,8 @@ surface matches when the switch is clean, and diverges when the source language'
 post-processing must cross the boundary, or when the switched run produces nothing in
 espyak.
 
-The shn codepoint-spelling sub-case of this, the largest historical contributor, is now
-closed: an in-band `\x01<hex>\x02` sentinel carries the codepoint spelling and the
-phonSWITCH so shn's tone post-pass crosses it (`d921a45`), taking shn to 2000/2000.
+The shn codepoint-spelling sub-case of this is handled: an in-band `\x01<hex>\x02` sentinel carries the codepoint spelling and the
+phonSWITCH so shn's tone post-pass crosses it (`d921a45`).
 
 **What remains:**
 
@@ -72,8 +56,8 @@ phonSWITCH so shn's tone post-pass crosses it (`d921a45`), taking shn to 2000/20
 | de | `nvda` | `(en)ˌɛnvˌiːdˌiːˈeɪ(de)` (spelled letter names) | `(en)nvdˈɑː(de)` |
 | fr | `output` | `(en)ˈaʊtpʊt(fr)` | `(en)ˈaʊtpˌʊt(fr)` (spurious secondary) |
 
-**Affected:** `it`=26 (Cyrillic single letters: each spells "cirillico" and then names the
-letter through a `ru` switch, and espyak emits nothing for the letter), `nog`=3 (whole
+**Affected:** `it` (Cyrillic single letters: each spells "cirillico" and then names the
+letter through a `ru` switch, and espyak emits nothing for the letter), `nog` (whole
 Russian words switch to `ru`, and espyak's `nog` rules cannot translate them and emit
 empty), plus single boundary-stress fails in `it`/`de`/`fr`. Closing this needs the
 phoneme-level switch (a shared buffer the source post-processor runs over) rather than the
@@ -81,7 +65,7 @@ string-level bracket.
 
 ---
 
-### (B) Letter-name / abbreviation / symbol spelling - **45**
+### (B) Letter-name / abbreviation / symbol spelling
 
 `LookupDictList` (`dictionary.md` §7) handles dotted abbreviations (`a.b.c`), SUFX-stripped
 re-lookup, the `FLAG_ACCENT` fallback chain, and the spelled-letter expansion chain. Its
@@ -99,7 +83,7 @@ expands differently):
 | ar | `ع` | `ˈʕʕˈaːjn` (letter name) | `ʕ-ˈaːjn` |
 | gd | `w` | `dˈɔhbəljuː` | `dˈɔbəljuː` |
 
-**Affected (spread thin):** `ca`/`hu`=4-5 (abbreviations and letter names), `en`/`es`/`ar`/
+**Affected (spread thin):** `ca`/`hu` (abbreviations and letter names), `en`/`es`/`ar`/
 `gd`/`fo`/`ml`/`kok`/`bpy` and many one-fail languages. Each is its own micro-fix. The
 biggest single lever is the `LookupDictList` abbreviation/letter-name expansion chain.
 
@@ -121,7 +105,7 @@ syllables and joins them.
 
 ---
 
-### (C) Word stress / vowel quality / voicing - **52** (the largest bucket)
+### (C) Word stress / vowel quality / voicing
 
 Per-word differences appear where espeak emits an open/close vowel, a length, a voicing, or
 a stress placement that is lexically or context-conditioned and not derivable from the
@@ -136,7 +120,7 @@ plus the rule-recoverable stress residue.
 | pt | `pròs` | `pɹˈuʃ` | `pɹˈʊʃ` | grave-accent vowel path short-circuits `o (s_ → =U` (see floor #1) |
 | ko | `곗날` | jamo-by-jamo letter names | syllable render | `/`-variant `$text` respell buffer path |
 
-Most of this bucket's historical entries are now closed: `ru радио`, `tr ben`, `sr/hr/bs
+Closed entries of this bucket: `ru радио`, `tr ben`, `sr/hr/bs
 uxd`/`sl`, `cs byl`, `ky эмнеге`, `is vegna`, `af cliché`, `cmn 都`, `it й` were each fixed by
 porting the responsible mechanism (`phonSYLLABIC` counting, `ImportPhoneme` voicingswitch
 reset, letter-group overrides, `CountVowelPosition` semantics, raw dict keys,
@@ -148,7 +132,7 @@ floor entries below.
 
 ---
 
-### (D) `numbers.c` branches + `$N` dollar-fraction - **10**
+### (D) `numbers.c` branches + `$N` dollar-fraction
 
 `numbers-config.md` §2 lists roman, myriads/lakh, feminine/`M_Variant`, `DFRACTION`,
 `NUM_VIGESIMAL`, the Devanagari-numeral path, and ordinal sub-machinery as unported, plus
@@ -161,7 +145,7 @@ the `$N` dollar-fraction dictionary directive (`it intranet$3`, `ro …$2`):
 | ro | `mesageră$2` | `mesˈadʒeɾˌə dolˈar dˈoɪ` | `…dolˈar dˈoɪ` ($2 stress) |
 | py | `6` | `ˈə` | `hlˈis` (digit-name path) |
 
-**Affected:** `py`=4, `mr`=2, `it`/`ro`=1-2, plus assorted digit-bearing inputs. Each is a
+**Affected:** `py`, `mr`, `it`, `ro`, plus assorted digit-bearing inputs. Each is a
 bounded port of a known `numbers.c` branch.
 
 ---
@@ -241,13 +225,13 @@ into espeak's clause-level phoneme-list model, the same architectural change flo
    the clause pass (`_apply_cross_word_voicing`) necessarily runs on lists whose programs
    have already fired, and it only rewrites a phoneme where appending the next word changes
    the result. Where a program has already substituted the word-final phoneme, the later
-   voicing pass no longer sees the phoneme espeak saw: `pl gnieść wgrał` → oracle
+   voicing pass sees a different phoneme from the one espeak saw: `pl gnieść wgrał` → oracle
    `ɡɲʲˈɛʑdʑ vɡrˈaw`, espyak `ɡɲʲˈɛɕtɕ vɡrˈaw` (the word-final `Z;`/`dz;` have already been
    rendered voiceless by their own programs, so the cross-word `v` finds nothing to switch).
    Fixing this needs the per-word render reworked into espeak's clause-level phoneme-list
    model, the same architectural change item 3 above is blocked on.
 
-These put a permanent floor a few hundredths of a percent below a clean byte-for-byte 100%.
+These put a floor under byte-for-byte agreement.
 
 ---
 
@@ -268,33 +252,25 @@ phoneme list with word-end / unstressed / word-start gating, `phonemelist.c:86`)
 through `G2P(variant)` and `espeak-ng -v <variant>` so the dialect's `dictrules`/`replace`/
 phoneme-table layer is checked, not just the base dict:
 
-```
-OVERALL 31389 / 31486 = 99.69%   →   97 mismatches   across 22 variants
-```
-
-Per-variant (cap 2000): pt-BR **99.7%**, fr-BE/fr-CH **99.8%**, en-US/en-US-nyc **99.8%**,
-en-GB-x-rp/scotland/gbclan/gbcwmd **99.5-99.8%**, en-029 **99.6%**, en-Shaw **99.8%**,
-ca-va/ca-nw **99.7%**, ca-ba **99.2%**, cmn-Latn-pinyin **99.9%**, yue-Latn-jyutping
-**100%**, vi-VN-x-central/south **100%**, fa-Latn **100%**, ru-LV **99.0%**, es-419
-**98.4%**, ru-cl **96.2%**.
+`python test/parity_audit.py --variants --cap 2000` prints the per-variant table. No result file is committed, so this page states no figure.
 
 **The dialect remainder is base-shared.** The lowest variants are exactly where the base
 language is lowest, and the same headwords fail in the base audit: `ru-cl`/`ru-LV` reproduce
-`ru` (96.2%, the `a`/`ɑ` reduction plus word-initial schwa above), `es-419` reproduces `es`
-(98.4%, the abbreviation/letter cases), `ca-ba`/`ca-nw` reproduce `ca`. These are not
+`ru` (the `a`/`ɑ` reduction plus word-initial schwa above), `es-419` reproduces `es`
+(the abbreviation/letter cases), `ca-ba`/`ca-nw` reproduce `ca`. These are not
 variant-layer bugs; they are the base-language fails of buckets A-C surfacing through the
 voice. No variant has a fail that the base language does not.
 
 ## Prioritized path (most gain first)
 
-1. **Phoneme-level language switch** (A, 29) - the shared-buffer refactor so the source
+1. **Phoneme-level language switch** (A) - the shared-buffer refactor so the source
    post-processor crosses the switch; recovers the `it` Cyrillic-letter block and `nog`.
-2. **`LookupDictList` letter-name / abbreviation expansion** (B, 45) - the largest spread,
+2. **`LookupDictList` letter-name / abbreviation expansion** (B) - the largest spread,
    one bounded C port covering dotted abbreviations and spelled-letter chains across ~25
    languages.
 3. **Unported stress / `phonSYLLABIC` / regressive-voicing arms** (the closable slice of C)
    - `la` onset-cluster stress, `ky` leading secondary, `sr/hr/bs` voicing + syllabic-l.
-4. **`numbers.c` branches + `$N` fraction** (D, 10) - Devanagari numerals, `$N` dollar
+4. **`numbers.c` branches + `$N` fraction** (D) - Devanagari numerals, `$N` dollar
    fraction.
 
 The clause-tonic-ordering floor (the `pt` grave-accent vowel path, the `ru` `replace 03 a a#`
@@ -305,4 +281,4 @@ port (`pt` accent path; `nl` buggy suffix recursion under `force_compat`). Chase
 after the buckets above, and only with the clause-level phoneme-list rework in hand.
 
 ---
-[← Divergences](divergences.md) · [Home](../README.md)
+[← Divergences](divergences.md) · [Home](index.md) · [API and rule compiler review →](code-review/api-rule_compiler.md)

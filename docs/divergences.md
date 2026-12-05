@@ -1,4 +1,11 @@
 # Justified divergences from espeak-ng
+<!-- agent-hint
+covers: the cases where the default espyak engine deviates from espeak-ng, each with its linguistic basis and source
+source: espyak/dictionary.py, espyak/api.py, test/test_known_mismatches.py
+generated: no
+verify: test -f test/test_known_mismatches.py && grep -q 'force_compat' espyak/api.py && for id in shn-tone-marks nl-ige-suffix-recursion pt-remove-accent-final-s; do grep -q "$id" docs/divergences.md || exit 1; done
+see: remaining-gaps.md
+-->
 
 `espyak` aims to reproduce espeak-ng's grapheme-to-phoneme output. The default engine may
 deviate from espeak-ng only when espeak-ng is linguistically wrong: its output must
@@ -12,7 +19,7 @@ Two modes:
 
 - **`G2P(lang)` (default, `force_compat=False`)** - the linguistically correct G2P. It may
   deviate from espeak-ng exactly at the entries below.
-- **`G2P(lang, force_compat=True)`** - byte-for-byte espeak-ng, bugs included. The parity
+- **`G2P(lang, force_compat=True)`** - the mode that copies espeak-ng, bugs included. Some outputs still differ: `buenos días` (es) gives `d` where espeak-ng gives `ð`. The parity
   audit (`test/parity_audit.py`) runs in this mode, so "parity %" measures bug-exact
   fidelity.
 
@@ -126,7 +133,7 @@ default.
 want-endings so a further suffix can be stripped (translateword.c:496-505), and that
 re-translation runs the rules with `FLAG_SUFFIX_REMOVED`. Under that flag, a word-initial
 prefix rule can win the match: the stems `nadelig`/`nalatig` open with the removable `na`
-prefix (`_) na (C@@P2 → nˈaː`), which now matches as a two-letter `SUFX_P` ending, and
+prefix (`_) na (C@@P2 → nˈaː`), which matches as a two-letter `SUFX_P` ending, and
 `TranslateRules` returns empty body phonemes with `nˈaː` carried in `end_phonemes` and
 `SUFX_P` set. Because `SUFX_P` is set, espeak's loop performs no further `RemoveEnding` and
 never re-appends the stem body, so `AppendPhonemes` yields only that `na`-prefix fragment
@@ -173,3 +180,6 @@ and plain `-s` words (livros, casas) are unaffected in both modes.
 
 ---
 [← Architecture](architecture.md) · [Home](../README.md) · [Remaining gaps →](remaining-gaps.md)
+
+---
+[← Architecture](architecture.md) · [Home](index.md) · [Remaining gaps →](remaining-gaps.md)
