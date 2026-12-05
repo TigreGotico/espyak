@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.5a3](https://github.com/TigreGotico/espyak/tree/0.0.5a3) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.5a2...0.0.5a3)
+
+**Merged pull requests:**
+
+- docs: index, agent hints, footers and a short README [\#25](https://github.com/TigreGotico/espyak/pull/25) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.0.5a2](https://github.com/TigreGotico/espyak/tree/0.0.5a2) (2026-12-03)
 
 [Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.5a1...0.0.5a2)
