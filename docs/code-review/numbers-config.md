@@ -1,15 +1,22 @@
 # Code review: `numbers.py` + config vs `numbers.c` / `tr_languages.c` / `translate.h`
+<!-- agent-hint
+covers: the check of `espyak/numbers.py` and the per-language configuration against `numbers.c`, `tr_languages.c` and `translate.h`
+source: espyak/numbers.py, espyak/language_data.py
+generated: no
+verify: test -f espyak/numbers.py && test -f espyak/language_data.py && grep -q 'numbers.c' docs/code-review/numbers-config.md
+see: phoneme_program-render.md
+-->
 
 Read-only audit of espyak's number translation and per-language configuration
 against the espeak-ng C source it ports. espeakng-g2p is a clean-room
-reimplementation; this document records correspondence, deviations, and latent
+reimplementation, this document records correspondence, deviations, and latent
 gaps. No engine code was changed.
 
 Sources:
 
 - `espyak/numbers.py` ↔ `oracle/espeak-ng/src/libespeak-ng/numbers.c`
 - `espyak/language_data.py` ↔ `oracle/espeak-ng/src/libespeak-ng/tr_languages.c`
-  (the `tr_languages.py` named in the brief does not exist — the
+  (the `tr_languages.py` named in the brief does not exist - the
   `SelectTranslator` port lives entirely in `language_data.py`)
 - `espyak/constants.py` ↔ `oracle/espeak-ng/src/libespeak-ng/translate.h`
 
@@ -62,28 +69,26 @@ and the dictionary keys everything lowercase, so `_0M1`/`_0C`/`_Nx` source
 fragments resolve from the lowercase `_0m1`/`_0c` keys the port emits.
 
 `NUM_SINGLE_STRESS` semantics match: C scans from the end keeping the **last**
-primary stress, demoting earlier `phonSTRESS_P` to `phonSTRESS_3` (secondary);
-`_single_stress()` keeps the last `'` and demotes earlier ones to `,`.
+primary stress, demoting earlier `phonSTRESS_P` to `phonSTRESS_3` (secondary), `_single_stress()` keeps the last `'` and demotes earlier ones to `,`.
 
 ### Unported number-language branches (UNIMPLEMENTED)
 
 The per-language `NUM_*`/`NUM2_*` machinery of `numbers.c` that `numbers.py`
 does **not** model (documented in the module docstring as future work):
 
-- **Roman numerals** — `TranslateRoman`, `NUM_ROMAN*` (whole function absent).
-- **Myriads / lakh-crore grouping** — `BREAK_*`, `NUM2_MYRIADS`, `group_len=4`;
-  the port always groups in plain thousands.
-- **Thousands variants / feminine forms** — `M_Variant()` (ru/cs/sk/pl/lt/sr-bs-hr
+- **Roman numerals** - `TranslateRoman`, `NUM_ROMAN*` (whole function absent).
+- **Myriads / lakh-crore grouping** - `BREAK_*`, `NUM2_MYRIADS`, `group_len=4`, the port always groups in plain thousands.
+- **Thousands variants / feminine forms** - `M_Variant()` (ru/cs/sk/pl/lt/sr-bs-hr
   `0MA`/`0MB`/`1MA`/`1M`), `_Nf`/`_Nfx` feminine digits, `NUM2_THOUSANDS_VAR*`,
   `NUM2_SWAP_THOUSANDS`.
-- **Locale decimal-fraction modes** — `NUM_DFRACTION_1..7` (it/pl/ro/hu/kk/si
-  "hundredths/tenths" suffixes, `_0Z%d`); the port only ever reads the fraction
+- **Locale decimal-fraction modes** - `NUM_DFRACTION_1..7` (it/pl/ro/hu/kk/si
+  "hundredths/tenths" suffixes, `_0Z%d`), the port only ever reads the fraction
   as single digits.
 - **`NUM_ZERO_HUNDRED`** (vi "zero hundred"), **`NUM_VIGESIMAL`** (60+13),
   **`NUM_SINGLE_AND`**, the `NUM_AND_HUNDRED` / `NUM_THOUSAND_AND` /
   `NUM_HUNDRED_AND_DIGIT` distinctions (only the umbrella `NUM_HUNDRED_AND`
   placement is modelled), **`NUM_SINGLE_VOWEL`**, **`NUM_SINGLE_STRESS_L`**.
-- **Ordinal sub-machinery** — `NUM2_MULTIPLE_ORDINAL`, `NUM2_NO_TEEN_ORDINALS`,
+- **Ordinal sub-machinery** - `NUM2_MULTIPLE_ORDINAL`, `NUM2_NO_TEEN_ORDINALS`,
   `NUM2_ORDINAL_*`, `_ord`/`_ord20` fallback endings, the hu `_Ne`-variant path,
   the an `_x#`/`ph_ordinal2x` alternate, `CheckDotOrdinal`.
 - **Leading-zero speaking**, **`_%ldn`** isolated-number lookup (kl),
@@ -95,7 +100,7 @@ These are **JUSTIFIED omissions** of an explicitly-scoped subset, **but** they
 become **per-language UNIMPLEMENTED gaps** wherever a language's `numbers`
 bitfield in `tr_languages.c` requests them (see §3, the "numbers" column).
 
-### `numbers.py` — verdict
+### `numbers.py` - verdict
 
 No correctness bug found in the implemented common path. The divergence is one
 of **coverage**, not of wrong output, and is faithfully documented in-module.
@@ -115,18 +120,18 @@ groups A/B/C/H/F/G/Y/VOWEL2 are byte-identical.
 
 | Lang | stress_rule | stress_flags | regression | numbers | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| **en** | 1L ✓ | 0x08 ✓ | – | (default) | match |
-| **es** | 2R ✓ | SPANISH\|FDO\|FN2 ✓ | – | subset of C (drops ROMAN/ROMAN_AFTER/DFRACTION_4) | match + JUSTIFIED number subset |
-| **an** | 2R ✓ | SPANISH\|FDO\|FN2 ✓ | – | **no entry** (C: SINGLE_STRESS\|DEC_COMMA\|AND_UNITS\|OMIT_1H\|OMIT_1T\|ROMAN\|ROMAN_ORDINAL) | stress match; numbers UNIMPLEMENTED |
-| **ca** | 2R ✓ | +NO_AUTO_2\|FIRST_PRIMARY ✓ | – | (default) | match |
-| **de** | 1L ✓ | 0 ✓ | 0x100 ✓ | SWAP_TENS\|DEC_COMMA (C also ALLOW_SPACE\|ORDINAL_DOT\|ROMAN) | match + JUSTIFIED number subset |
-| **lv** | 1L ✓ | NO_AUTO_2\|FD\|FDO\|EO_CLAUSE1 ✓ | – | **no entry** (C: DEC_COMMA\|OMIT_1H\|DFRACTION_4\|ORDINAL_DOT) | stress match; numbers UNIMPLEMENTED |
-| **ms** | 2R ✓ | FDO\|FN2 ✓ | – | DEC_COMMA\|ALLOW_SPACE\|ROMAN ✓ | match |
-| **pl** | 2R ✓ | S_FINAL_DIM_ONLY ✓ | 0x9 ✓ | **no entry** (C: DEC_COMMA\|ALLOW_SPACE\|DFRACTION_2) | stress match (RESOLVED) + numbers UNIMPLEMENTED |
-| **sr/hr/bs** | 1L ✓ | S_FINAL_NO_2 ✓ | 0x3 ✓ | **no entry** (C: rich SINGLE_STRESS\|HUNDRED_AND\|… set) | regression match (RESOLVED) + numbers UNIMPLEMENTED |
-| **eu** | EU(15) | FVU\|MID_DIM ✓ | – | (default) (C: SINGLE_STRESS\|DEC_COMMA\|HUNDRED_AND\|OMIT_1H\|OMIT_1T\|VIGESIMAL) | stress JUSTIFIED (rule 15 from voice file `lang/eu`); numbers UNIMPLEMENTED |
-| **bn** | 1L ✓ | S_MID_DIM\|S_FINAL_DIM ✓ | – | **no entry** (C: SWAP_TENS + BREAK_LAKH_BN) | stress match; numbers UNIMPLEMENTED |
-| **cs** | 1L ✓ | FDO\|FN2 (0x16) ✓ | 0x3 ✓ | (number subset) | match (reference: correctly-ported Slavic, contrast to pl/sr) |
+| **en** | 1L ok | 0x08 ok | - | (default) | match |
+| **es** | 2R ok | SPANISH\|FDO\|FN2 ok | - | subset of C (drops ROMAN/ROMAN_AFTER/DFRACTION_4) | match + JUSTIFIED number subset |
+| **an** | 2R ok | SPANISH\|FDO\|FN2 ok | - | **no entry** (C: SINGLE_STRESS\|DEC_COMMA\|AND_UNITS\|OMIT_1H\|OMIT_1T\|ROMAN\|ROMAN_ORDINAL) | stress match, numbers UNIMPLEMENTED |
+| **ca** | 2R ok | +NO_AUTO_2\|FIRST_PRIMARY ok | - | (default) | match |
+| **de** | 1L ok | 0 ok | 0x100 ok | SWAP_TENS\|DEC_COMMA (C also ALLOW_SPACE\|ORDINAL_DOT\|ROMAN) | match + JUSTIFIED number subset |
+| **lv** | 1L ok | NO_AUTO_2\|FD\|FDO\|EO_CLAUSE1 ok | - | **no entry** (C: DEC_COMMA\|OMIT_1H\|DFRACTION_4\|ORDINAL_DOT) | stress match, numbers UNIMPLEMENTED |
+| **ms** | 2R ok | FDO\|FN2 ok | - | DEC_COMMA\|ALLOW_SPACE\|ROMAN ok | match |
+| **pl** | 2R ok | S_FINAL_DIM_ONLY ok | 0x9 ok | **no entry** (C: DEC_COMMA\|ALLOW_SPACE\|DFRACTION_2) | stress match (RESOLVED) + numbers UNIMPLEMENTED |
+| **sr/hr/bs** | 1L ok | S_FINAL_NO_2 ok | 0x3 ok | **no entry** (C: rich SINGLE_STRESS\|HUNDRED_AND\|… set) | regression match (RESOLVED) + numbers UNIMPLEMENTED |
+| **eu** | EU(15) | FVU\|MID_DIM ok | - | (default) (C: SINGLE_STRESS\|DEC_COMMA\|HUNDRED_AND\|OMIT_1H\|OMIT_1T\|VIGESIMAL) | stress JUSTIFIED (rule 15 from voice file `lang/eu`), numbers UNIMPLEMENTED |
+| **bn** | 1L ok | S_MID_DIM\|S_FINAL_DIM ok | - | **no entry** (C: SWAP_TENS + BREAK_LAKH_BN) | stress match, numbers UNIMPLEMENTED |
+| **cs** | 1L ok | FDO\|FN2 (0x16) ok | 0x3 ok | (number subset) | match (reference: correctly-ported Slavic, contrast to pl/sr) |
 
 `FDO=S_FINAL_DIM_ONLY 0x06`, `FN2=S_FINAL_NO_2 0x10`, `FD=S_FINAL_DIM 0x04`,
 `FVU=S_FINAL_VOWEL_UNSTRESSED 0x100`.
@@ -144,23 +149,23 @@ per-language stress rules/flags. Spot-checked: ru/uk syllable-count + iotated-Y
 group, el 2R + FDO, ar 3R, bn Indic stress. These match. One minor sub-detail:
 the C `bn`/`as` arm applies extra `SetLetterBitsRange`/`SetLetterBits` overrides
 on top of `SetIndicLetters` (candranindu → B, vowel-signs → F, `bn_consonants2`
-→ C) that the generic `_indic_config` does not special-case; this is a
+→ C) that the generic `_indic_config` does not special-case, this is a
 fine-grained letter-classification divergence, not a stress/number one.
 
 ---
 
 ## 4. Deviation classification
 
-### POTENTIAL-BUG — both RESOLVED
+### POTENTIAL-BUG - both RESOLVED
 
 The two stress/voicing fields flagged in an earlier pass are now set (commit `c669b9a`).
 Retained as RESOLVED notes:
 
-1. **`pl` `stress_flags = S_FINAL_DIM_ONLY` (0x06)** — now present (with `regression=0x9`,
+1. **`pl` `stress_flags = S_FINAL_DIM_ONLY` (0x06)** - now present (with `regression=0x9`,
    `set_letter_bits('y')`, `max_initial_consonants=7`). Polish unstressed final syllables
    are marked diminished as in C. pl is 100% in the audit.
 
-2. **`sr` / `hr` / `bs` `regression = 0x3` (LOPT_REGRESSIVE_VOICING)** — now present on all
+2. **`sr` / `hr` / `bs` `regression = 0x3` (LOPT_REGRESSIVE_VOICING)** - now present on all
    three (with `max_initial_consonants=5`). Note the residual sr/hr/bs `uxd`/`xba`
    voicing-assimilation fails in `remaining-gaps.md` (C) are a `SetRegressiveVoicing` detail
    in `phonemelist.c`, not this config flag.
@@ -171,12 +176,11 @@ Retained as RESOLVED notes:
   branches (§2), documented in-module.
 - Per-language `numbers` bitfields trimmed to the ported subset where the only
   dropped flags are unimplemented features (es/de drop ROMAN/ALLOW_SPACE/
-  ORDINAL_DOT/DFRACTION — features absent from the engine anyway).
+  ORDINAL_DOT/DFRACTION - features absent from the engine anyway).
 - `eu` `stress_rule=EU(15)`, and the other voice-file-derived stress rules
-  (`fi`/`et`/`ur`/`chr`/`piqd`/`quc`/`py` etc.) — folded in from `lang/<code>`
+  (`fi`/`et`/`ur`/`chr`/`piqd`/`quc`/`py` etc.) - folded in from `lang/<code>`
   voice files, a deliberate and documented enrichment over the bare C switch.
-- `sa`, `haw` Python entries — no C `SelectTranslator` arm (they default in C);
-  the port legitimately adds them via Indic config / a special macron rule.
+- `sa`, `haw` Python entries - no C `SelectTranslator` arm (they default in C), the port legitimately adds them via Indic config / a special macron rule.
 
 ### UNIMPLEMENTED (per-language number coverage)
 
@@ -191,8 +195,8 @@ ordinal specifics. This is the same coverage gap as §2, surfaced per language.
 
 ## 5. Missing `LANGS` entry but **has** a `tr_languages.c` arm (latent gaps)
 
-The high-value gaps flagged in an earlier pass — `nb`, `id`, `ia`, `om`, `sw`, `tn`, `kl`,
-`fa` — now have `LANGS` entries (commit `c669b9a`): nb `1L`+`y`-vowel, id ms-block flags, ia
+The high-value gaps flagged in an earlier pass - `nb`, `id`, `ia`, `om`, `sw`, `tn`, `kl`,
+`fa` - now have `LANGS` entries (commit `c669b9a`): nb `1L`+`y`-vowel, id ms-block flags, ia
 es-block flags, om `S_FINAL_LONG`, sw/tn final-dim flags, kl `STRESSPOSN_GREENLANDIC`+
 `S_NO_AUTO_2`. All of those are at or near 100% in the audit.
 
@@ -202,29 +206,32 @@ are low-value: most are tonal/number-disabled or already correct by default.
 | Lang | C arm sets | Status |
 | --- | --- | --- |
 | **gn** (Guarani) | `stress_rule=1R` (final) | no entry, but 100% in the audit (final-stress reached by default for the sampled words) |
-| **zh** (Chinese compat) | `stress_rule=1R`, `S_NO_DIM`, `NUM2_ZERO_TENS` | no entry — `cmn` is the live Chinese config; zh is a back-compat alias |
-| **hak** (Hakka) | `S_NO_DIM`, `tone_numbers=1` | no entry — tone-number Chinese variant |
-| **mt** (Maltese) | `2R` (== default), encoding, numbers | no entry — stress correct by default (98.6% in the audit; fails are abbreviation/voicing) |
-| **ky** (Kyrgyz) | `numbers = NUM_DEFAULT` only | no entry — the ky fails are a missing leading-secondary stress arm, not a config flag |
-| **ltg** (Latgalian) | shares **lv** block | no entry — low (lv alias) |
-| **mi, qu, th, uz, xex** | `numbers = 0` (disabled until _list complete in espeak itself) | no entry — espeak itself leaves these incomplete |
-| **yue** (Cantonese) | shares cmn/zh tone block | no entry — 100% in the audit |
+| **zh** (Chinese compat) | `stress_rule=1R`, `S_NO_DIM`, `NUM2_ZERO_TENS` | no entry - `cmn` is the live Chinese config, zh is a back-compat alias |
+| **hak** (Hakka) | `S_NO_DIM`, `tone_numbers=1` | no entry - tone-number Chinese variant |
+| **mt** (Maltese) | `2R` (== default), encoding, numbers | no entry - stress correct by default (98.6% in the audit, fails are abbreviation/voicing) |
+| **ky** (Kyrgyz) | `numbers = NUM_DEFAULT` only | no entry - the ky fails are a missing leading-secondary stress arm, not a config flag |
+| **ltg** (Latgalian) | shares **lv** block | no entry - low (lv alias) |
+| **mi, qu, th, uz, xex** | `numbers = 0` (disabled until _list complete in espeak itself) | no entry - espeak itself leaves these incomplete |
+| **yue** (Cantonese) | shares cmn/zh tone block | no entry - 100% in the audit |
 
 ---
 
 ## Summary counts
 
 - **constants.py:** 0 deviations (faithful 1:1 with `translate.h`).
-- **POTENTIAL-BUG:** 0 outstanding — both prior flags (`pl` stress_flags, `sr`/`hr`/`bs`
+- **POTENTIAL-BUG:** 0 outstanding - both prior flags (`pl` stress_flags, `sr`/`hr`/`bs`
   regression) are now set.
 - **JUSTIFIED:** the implemented-path number subset, the trimmed per-language
   `numbers` bitfields, voice-file stress-rule enrichment (eu et al.), and the
   Python-only `sa`/`haw` entries.
 - **UNIMPLEMENTED:** the non-common `numbers.c` branches (roman, myriads/lakh,
   thousands/feminine variants, locale decimal modes, ordinal sub-machinery,
-  vigesimal, zero-hundred, the Devanagari-numeral path, the `$N` dollar fraction) —
+  vigesimal, zero-hundred, the Devanagari-numeral path, the `$N` dollar fraction)  - 
   surfaced per-language (mr/py/it/ro in the audit, plus every entry lacking a `numbers`
-  key); see `remaining-gaps.md` (D).
+  key), see `remaining-gaps.md` (D).
 - **Missing-entry gaps RESOLVED:** nb, id, ia, om, sw, tn, kl, fa now have `LANGS` keys.
   Remaining no-entry (low value, at/near 100% or tonal/disabled): gn, zh, hak, mt, ky,
   ltg, mi, qu, th, uz, xex, yue.
+
+---
+[← Dictionary review](dictionary.md) · [Home](../index.md) · [Phoneme program and render review →](phoneme_program-render.md)

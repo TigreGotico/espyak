@@ -1,4 +1,11 @@
 # Justified divergences from espeak-ng
+<!-- agent-hint
+covers: the cases where the default espyak engine deviates from espeak-ng, each with its linguistic basis and source
+source: espyak/dictionary.py, espyak/api.py, test/test_known_mismatches.py
+generated: no
+verify: test -f test/test_known_mismatches.py && grep -q 'force_compat' espyak/api.py && for id in shn-tone-marks nl-ige-suffix-recursion pt-remove-accent-final-s; do grep -q "$id" docs/divergences.md || exit 1; done
+see: remaining-gaps.md
+-->
 
 `espyak` aims to reproduce espeak-ng's grapheme-to-phoneme output. The default engine may
 deviate from espeak-ng only when espeak-ng is linguistically wrong: its output must
@@ -173,3 +180,6 @@ and plain `-s` words (livros, casas) are unaffected in both modes.
 
 ---
 [← Architecture](architecture.md) · [Home](../README.md) · [Remaining gaps →](remaining-gaps.md)
+
+---
+[← Architecture](architecture.md) · [Home](index.md) · [Remaining gaps →](remaining-gaps.md)
