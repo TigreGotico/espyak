@@ -15,7 +15,7 @@ see: docs/index.md
 uv pip install -e .        # from a clone; the espeak-ng data (about 44 MB) is bundled
 ```
 
-Python 3.9 or later is required.
+Python 3.11 or later is required.
 
 ## Quickstart
 
