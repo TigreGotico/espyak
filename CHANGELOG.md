@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0a1](https://github.com/TigreGotico/espyak/tree/0.1.0a1) (2026-12-22)
+
+[Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.5a3...0.1.0a1)
+
+**Merged pull requests:**
+
+- feat: multi-notation output \(espeak → X-SAMPA / ARPABET / Lexique / RFE / …\) [\#5](https://github.com/TigreGotico/espyak/pull/5) ([JarbasAl](https://github.com/JarbasAl))
+
 ## [0.0.5a3](https://github.com/TigreGotico/espyak/tree/0.0.5a3) (2026-12-05)
 
 [Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.5a2...0.0.5a3)
