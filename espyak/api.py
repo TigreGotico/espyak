@@ -1440,7 +1440,7 @@ class G2P:
                 self._switch_consumed = sk
         return rendered
 
-    def phonemize(self, text, ipa=True, tie=None, separator=None):
+    def phonemize(self, text, ipa=True, tie=None, separator=None, alphabet=None):
         """Translate text to phonemes with espeak's clause-intonation nucleus placement.
 
         Each word-unit is first rendered with its NATURAL (lexical) stress. The clause
@@ -1453,7 +1453,29 @@ class G2P:
         is only secondary/none promotes that nucleus unit to the clause tonic (the -> ðˈə,
         where is the -> wˈeəɹ ɪz ðə). An isolated word is its own nucleus, so single-word
         renders are unchanged.
+
+        *alphabet* selects the output notation and overrides the *ipa* flag.
+        ``"ipa"`` and ``"kirshenbaum"`` are espeak's own output. ``"x-sampa"``,
+        ``"arpa"``, ``"lexique"``, ``"cotovia"`` and ``"rfe"`` are transcoded from
+        IPA by scriptconv, which the ``espyak[scriptconv]`` extra installs.
         """
+        _post_convert = None
+        if alphabet is not None:
+            _a = alphabet.lower()
+            if _a == "kirshenbaum":
+                ipa = False
+            elif _a == "ipa":
+                ipa = True
+            else:
+                ipa = True
+                _post_convert = _a  # IPA → <alphabet> via scriptconv at return
+                try:
+                    from scriptconv.notation import convert as _sc_convert
+                except ImportError as e:
+                    raise ImportError(
+                        f"alphabet={alphabet!r} needs scriptconv (Python 3.10 or later). "
+                        "Install it with: pip install 'espyak[scriptconv]'"
+                    ) from e
         # Malayalam chillu: base consonant + virama + ZWJ is the atomic chillu (a dead
         # consonant). espeak normalises the sequence to the atomic char so the la+virama rules
         # (ി (ल्K -> I) don't mis-fire, then breaks after it. Map + break: നിര്‍ഝ -> നിർ ഝ ->
@@ -1910,6 +1932,11 @@ class G2P:
             import re as _re
             _V = "aɑeɛiɪoɔuʊyʏøœəɐ"
             result = _re.sub(r"([%s]ː?)r(?= [ˈˌ]?[%s])" % (_V, _V), r"\1ɹ", result)
+        if _post_convert is not None:
+            # Transcode the IPA output to the requested notation. scriptconv
+            # passes symbols outside the target inventory (stress marks,
+            # spaces, separators) through unchanged.
+            result = _sc_convert(result, "ipa", _post_convert)
         return result
 
     # IPA vowel onset/coda characters (first element of every en vowel/diphthong).
