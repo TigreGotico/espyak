@@ -1,5 +1,6 @@
 """Multi-notation output via scriptconv, and the shared Kirshenbaum table."""
 import pytest
+
 from espyak import G2P
 
 

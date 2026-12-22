@@ -4,7 +4,7 @@
     python examples/compare_oracle.py es díganme hola buenos
 
 Prints espyak's output next to `espeak-ng -q --ipa -v <lang>` and flags any mismatch.
-espyak targets byte-for-byte parity, so a mismatch is a bug worth reporting.
+A mismatch in compat mode is a difference to report.
 """
 import shutil
 import subprocess
