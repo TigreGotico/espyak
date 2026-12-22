@@ -67,6 +67,23 @@ t͡ʃˈɜːt͡ʃ
 | `ipa` | `True` | `True` gives Unicode IPA (`--ipa`). `False` gives Kirshenbaum ASCII (`-x`). |
 | `tie` | `None` | The tie character that joins the letters of a multi-character phoneme name. |
 | `separator` | `None` | The character between phonemes. Set one of `tie` and `separator`. |
+| `alphabet` | `None` | The output notation. It overrides `ipa`. |
+
+`alphabet="ipa"` and `alphabet="kirshenbaum"` need nothing more. The values `"x-sampa"`, `"arpa"`, `"lexique"`, `"cotovia"` and `"rfe"` convert the IPA output with [scriptconv](https://github.com/TigreGotico/scriptconv). Install the `scriptconv` extra for them. It needs Python 3.10 or later. Without it, `phonemize` raises `ImportError`.
+
+```bash
+uv pip install -e '.[scriptconv]'
+```
+
+```python
+from espyak import G2P
+
+print(G2P("en").phonemize("hello world", alphabet="x-sampa"))
+```
+
+```text
+h@l"@U w"3:ld
+```
 
 `G2P(lang, force_compat=False)` has a second argument. `force_compat=True` reproduces espeak-ng bugs on purpose. The default engine deviates from espeak-ng only at the entries in [Divergences](divergences.md).
 

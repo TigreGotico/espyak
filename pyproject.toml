@@ -16,10 +16,11 @@ readme = "README.md"
 requires-python = ">=3.9"
 authors = [{ name = "JarbasAi", email = "jarbasai@mailfence.com" }]
 keywords = ["g2p", "phonemizer", "espeak", "espeak-ng", "ipa", "tts", "grapheme-to-phoneme"]
-dependencies = ["scriptconv>=0.0.4a23"]
+dependencies = []
 
 [project.optional-dependencies]
-test = ["pytest"]
+scriptconv = ["scriptconv>=0.0.4a23; python_version >= '3.10'"]
+test = ["pytest", "scriptconv>=0.0.4a23; python_version >= '3.10'"]
 
 [project.scripts]
 espyak = "espyak.__main__:main"

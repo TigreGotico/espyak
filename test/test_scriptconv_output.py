@@ -1,4 +1,7 @@
-"""Multi-notation output via scriptconv, and the shared Kirshenbaum table."""
+"""Multi-notation output via the optional scriptconv extra."""
+import subprocess
+import sys
+
 import pytest
 
 from espyak import G2P
@@ -49,7 +52,8 @@ def test_unknown_alphabet_raises(en):
 
 
 def test_kirshenbaum_table_matches_scriptconv():
-    # The rebuilt _IPA1 must equal espeak-ng's verbatim dictionary.c ipa1[96].
+    # espyak's _IPA1 and scriptconv's table both equal dictionary.c ipa1[96].
+    from scriptconv.notation import kirshenbaum_to_ipa
     from espyak.render import _IPA1
     expected = [
         0x20, 0x21, 0x22, 0x2b0, 0x24, 0x25, 0x0e6, 0x2c8, 0x28, 0x29, 0x27e, 0x2b, 0x2cc, 0x2d, 0x2e, 0x2f,
@@ -60,3 +64,22 @@ def test_kirshenbaum_table_matches_scriptconv():
         0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7a, 0x7b, 0x7c, 0x7d, 0x303, 0x7f,
     ]
     assert _IPA1 == expected
+    assert [ord(kirshenbaum_to_ipa(chr(0x20 + i))) for i in range(96)] == expected
+
+
+def test_base_install_works_without_scriptconv():
+    code = (
+        "import sys; sys.modules['scriptconv'] = None\n"
+        "from espyak import G2P\n"
+        "g2p = G2P('en')\n"
+        "assert g2p.phonemize('cat', alphabet='ipa') == g2p.phonemize('cat')\n"
+        "assert g2p.phonemize('cat', alphabet='kirshenbaum') == g2p.phonemize('cat', ipa=False)\n"
+        "try:\n"
+        "    g2p.phonemize('cat', alphabet='x-sampa')\n"
+        "except ImportError as e:\n"
+        "    assert 'espyak[scriptconv]' in str(e), str(e)\n"
+        "else:\n"
+        "    raise SystemExit('no ImportError')\n"
+    )
+    proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
