@@ -34,7 +34,7 @@ bwˈenos dˈias
 uv pip install -e .        # from a clone; the espeak-ng data is bundled under espyak/data/
 ```
 
-Python 3.9 or later is required. `espyak` has no runtime dependency. The espeak-ng `dictsource/`, `phsource/` and `lang/` data (about 44 MB, 117 languages with a `*_rules` file) ship under `espyak/data/` at the tag that `espyak/data/VERSION` names, so no system-wide espeak-ng is needed.
+Python 3.11 or later is required. `espyak` has no runtime dependency. The espeak-ng `dictsource/`, `phsource/` and `lang/` data (about 44 MB, 117 languages with a `*_rules` file) ship under `espyak/data/` at the tag that `espyak/data/VERSION` names, so no system-wide espeak-ng is needed.
 
 ### 2. Phonemize text
 
