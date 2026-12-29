@@ -29,6 +29,26 @@ Each was verified with an instrumented espeak-ng build and a full-audit strict-s
 linguistically correct than espeak; only `force_compat` reproduces the bug, so the parity
 audit stays byte-exact.
 
+## Clause path and word path
+
+The languages of `CLAUSE_LANGUAGES` (`espyak/language_data.py`) translate a whole clause to one phoneme list, as espeak-ng does ([Architecture](architecture.md#clause-path)). For them the gaps below that wait for the "clause-level phoneme-list rework" no longer apply: the `ru` `replace 03 a a#` order, the clause-level regressive voicing, the spelled letters and abbreviations, and the words that depend on the words around them. The rest of this page describes the word path of the other languages.
+
+What still differs on the clause path:
+
+| lang | input | espeak-ng | espyak | cause |
+|------|-------|-----------|--------|-------|
+| es | `5º` | `kintˈo` | `kˈinto` | the stress of one ordinal |
+| fr | `21er` | `pʁəmjˈe` | `vɛ̃teˈœ̃ ˈe` | an irregular ending on a compound number |
+| hu | `3-as` | `hˈaːrmˌɑʃ` | `hˈaːromˌɑʃ` | the `e` variant of a number before a suffix (`hu_number_e`) is not ported |
+| lt | `47` | `…ɕimtʂeptʲiːnʲˈɪ` | `…ɕimtsʲeptʲiːnʲˈɪ` | `t` and the next `s;` are read as one phoneme |
+| el | `στ' αυτό` | `sˌiɣmatˈaf aftˈo` | `st aftˈo` | espeak-ng spells `στ'` |
+| hu, uk | `Hm...` | `hˈaːˌɛmmpontpontpont` | `hˈaːˌɛmm` | espeak-ng names the dots of an ellipsis |
+| es, it, ca | `a×b` | `a βˈe` | `a (en)tˈaɪmz(es) bˈe` | espeak-ng loses the replacement text of a symbol it takes from English |
+| fr | `ա` | `(en)ɑːmˈiːniən(fr)ˈaː` | `(en)ɑːmˈiːniən(hy)ˈaː(fr)` | two switches of language next to each other: espeak-ng reads the letter with the phonemes of the voice |
+| de | `aneinander` | `ˌan1aɪnˈandɜ` | `ˌanaɪnˈandɜ` | a typing error in `de_list` (`an1aIn`); espyak leaves the `1` out |
+
+`test/test_known_mismatches.py` holds the main cases.
+
 ---
 
 ### (A) Phoneme-level language switch
@@ -50,16 +70,10 @@ phonSWITCH so shn's tone post-pass crosses it (`d921a45`).
 
 | lang | input | espeak (oracle) | espyak (got) |
 |------|-------|-----------------|--------------|
-| it | `а` (Cyrillic) | `tʃɪrˈillɪko(ru)ˈɑ(it)` ("cirillico", then the letter in ru) | `` (empty) |
 | nog | `книга` | `(ru)knʲˈiɡa(nog)` | `` (empty) |
-| it | `hollywood` | `(en)hˈɒliwˌʊd(it)` (secondary kept) | `(en)hˈɒliwʊd(it)` (secondary dropped) |
-| de | `nvda` | `(en)ˌɛnvˌiːdˌiːˈeɪ(de)` (spelled letter names) | `(en)nvdˈɑː(de)` |
-| fr | `output` | `(en)ˈaʊtpʊt(fr)` | `(en)ˈaʊtpˌʊt(fr)` (spurious secondary) |
 
-**Affected:** `it` (Cyrillic single letters: each spells "cirillico" and then names the
-letter through a `ru` switch, and espyak emits nothing for the letter), `nog` (whole
-Russian words switch to `ru`, and espyak's `nog` rules cannot translate them and emit
-empty), plus single boundary-stress fails in `it`/`de`/`fr`. Closing this needs the
+**Affected:** `nog` (whole Russian words switch to `ru`, and espyak's `nog` rules cannot
+translate them and emit empty). Closing this needs the
 phoneme-level switch (a shared buffer the source post-processor runs over) rather than the
 string-level bracket.
 
@@ -75,17 +89,11 @@ expands differently):
 
 | lang | input | oracle | got |
 |------|-------|--------|-----|
-| ca | `t` | `tˈe` (spell the letter) | `tˈɛtə` (re-stressed name) |
-| en | `lbs` | `pˈaʊndz` (unit abbrev) | `ˌɛlbˌiːˈɛs` (spelled letters) |
-| en | `c#` | `sˈiː hˈaʃ` | `k` (symbol `#` table) |
-| hu | `u.n` | `ˈuːɟnɛvɛzɛtː` (abbrev expansion) | `ˈuˌɛnn` |
-| es | `ej` | `exˈemplo` (abbrev) | `xˈemplo` |
 | ar | `ع` | `ˈʕʕˈaːjn` (letter name) | `ʕ-ˈaːjn` |
 | gd | `w` | `dˈɔhbəljuː` | `dˈɔbəljuː` |
 
-**Affected (spread thin):** `ca`/`hu` (abbreviations and letter names), `en`/`es`/`ar`/
-`gd`/`fo`/`ml`/`kok`/`bpy` and many one-fail languages. Each is its own micro-fix. The
-biggest single lever is the `LookupDictList` abbreviation/letter-name expansion chain.
+**Affected (spread thin):** `ar`, `gd`, `ml`, `kok`, `bpy` and many one-fail languages. Each is its
+own micro-fix.
 
 **`ko` `$text` respellings that carry a `/` variant marker (3 entries).** `ko_list` gives
 three sandhi respellings as two `/`-separated alternatives: `곗날→곈ː날/겐ː날`,
@@ -114,9 +122,7 @@ plus the rule-recoverable stress residue.
 
 | lang | input | oracle | got | class |
 |------|-------|--------|-----|-------|
-| ru | `могла` | `mʌɡɭˈa` | `mʌɡɭˈɑ` | voice `replace 03 a a#` vs clause-tonic ordering (see floor #2) |
 | la | `pro` | `pˈrɔ` | `prˈɔ` | onset-cluster stress: nonsyllabic `@-` as a pitch syllable (see floor #3) |
-| da | `barrikade` | `bˈɑʔikaaðə` | `bˌɑʔikˈaaðə` | primary/secondary placement (rule-scorer tie-break) |
 | pt | `pròs` | `pɹˈuʃ` | `pɹˈʊʃ` | grave-accent vowel path short-circuits `o (s_ → =U` (see floor #1) |
 | ko | `곗날` | jamo-by-jamo letter names | syllable render | `/`-variant `$text` respell buffer path |
 
@@ -126,27 +132,20 @@ porting the responsible mechanism (`phonSYLLABIC` counting, `ImportPhoneme` voic
 reset, letter-group overrides, `CountVowelPosition` semantics, raw dict keys,
 `SetLetterVowel`, and the `StressCondition` consonant/`LOPT_REDUCE=2` arms).
 
-**Closable share.** What remains here is mixed: the `da` primary/secondary case is a shared
-rule-scorer tie-break with an engine-wide blast radius for one word, and the rest are the
-floor entries below.
-
 ---
 
-### (D) `numbers.c` branches + `$N` dollar-fraction
+### (D) `numbers.c` branches
 
 `numbers-config.md` §2 lists roman, myriads/lakh, feminine/`M_Variant`, `DFRACTION`,
-`NUM_VIGESIMAL`, the Devanagari-numeral path, and ordinal sub-machinery as unported, plus
-the `$N` dollar-fraction dictionary directive (`it intranet$3`, `ro …$2`):
+`NUM_VIGESIMAL`, the Devanagari-numeral path, and ordinal sub-machinery as unported:
 
 | lang | input | oracle | got |
 |------|-------|--------|-----|
 | mr | `२४` | `tʃoːvˈiːs` (24 spoken) | `tʃˈaːɾ` (Devanagari-numeral path) |
-| it | `intranet$3` | `intrˈanet dˈɔllarɪ trˈe` | `intrˈanet trˈe` (`$3` dropped) |
-| ro | `mesageră$2` | `mesˈadʒeɾˌə dolˈar dˈoɪ` | `…dolˈar dˈoɪ` ($2 stress) |
 | py | `6` | `ˈə` | `hlˈis` (digit-name path) |
 
-**Affected:** `py`, `mr`, `it`, `ro`, plus assorted digit-bearing inputs. Each is a
-bounded port of a known `numbers.c` branch.
+**Affected:** `py`, `mr`, plus assorted digit-bearing inputs. Each is a bounded port of a known
+`numbers.c` branch.
 
 ---
 
@@ -159,6 +158,7 @@ because espyak applies the clause-intonation tonic before the phoneme programs (
 `set_word_stress(tonic=4)` at the nucleus re-render), where espeak applies it after
 (`CalcPitches`, post-`InterpretPhoneme`). Reproducing them needs the per-word render reworked
 into espeak's clause-level phoneme-list model, the same architectural change floor #3 needs.
+The clause path has this model, so item 2 and item 7 only concern the languages that are not on it.
 
 1. **`pt pròs` - espeak multibyte `remove_accent` buffer bug (`pɹˈuʃ` vs `pɹˈʊʃ`).** This is
    not synthesis. An instrumented C trace shows `ò` (UTF-8 `0xC3 0xB2`) matches no pt rule
@@ -264,7 +264,7 @@ voice. No variant has a fail that the base language does not.
 ## Prioritized path (most gain first)
 
 1. **Phoneme-level language switch** (A) - the shared-buffer refactor so the source
-   post-processor crosses the switch; recovers the `it` Cyrillic-letter block and `nog`.
+   post-processor crosses the switch; recovers `nog`.
 2. **`LookupDictList` letter-name / abbreviation expansion** (B) - the largest spread,
    one bounded C port covering dotted abbreviations and spelled-letter chains across ~25
    languages.
