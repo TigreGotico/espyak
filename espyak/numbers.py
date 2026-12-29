@@ -576,10 +576,17 @@ def translate_number(tr_dict, digits, ctx=None, flags=K.NUM_HUNDRED_AND, decimal
     groups = _split_groups(digits, break_numbers)
     parts = []
     higher_emitted = False
+    missing = 0         # speak_missing_thousands: a magnitude without a name was just spoken
     pause_next = False  # a preceding magnitude group whose count >= 10 forces an inter-group pause
     for thousandplex in range(len(groups) - 1, -1, -1):
         gv = groups[thousandplex]
+        missing -= 1
         if gv == 0:
+            # numbers.c:1660: the name that stood in for a missing one is completed by the name of
+            # this group (es 1.000.000.000 "mil millones", fr 10^12 "mille milliards")
+            if missing == 1 and thousandplex and not _frag(tr_dict, "0M%d" % (thousandplex + 1), ctx):
+                name = _frag(tr_dict, "0M%d" % thousandplex, ctx).rstrip("_")
+                parts.append("_!" + name if name and pause_next else name)
             continue
         if thousandplex == 0:
             part = _three_digit(tr_dict, gv, ctx, flags, final=True)
@@ -606,6 +613,7 @@ def translate_number(tr_dict, digits, ctx=None, flags=K.NUM_HUNDRED_AND, decimal
             # (numbers.c:952); absent in most languages, so the lookup is normally empty.
             of = _frag(tr_dict, "0of", ctx) if (gv % 100) >= 20 else ""
             mag = _frag(tr_dict, "%s%d" % (_m_variant(gv, flags2), thousandplex), ctx)
+            whole = ""          # the count and "thousand" in one entry
             if not mag:
                 # numbers.c:975 fallback chain: a magnitude word the language does not name
                 # (uk has no `_1MA1`, sl no `_0MB1`) falls back to the plain thousand entries —
@@ -613,10 +621,13 @@ def translate_number(tr_dict, digits, ctx=None, flags=K.NUM_HUNDRED_AND, decimal
                 # repeat "thousand". Without it the magnitude word would vanish entirely.
                 if thousandplex > 3 and not _frag(tr_dict, "0M%d" % (thousandplex - 1), ctx):
                     mag = _frag(tr_dict, "0M2", ctx)
+                    missing = 3
                 if not mag:
-                    mag = (_frag(tr_dict, "%dM1" % gv, ctx) or _frag(tr_dict, "0M1", ctx))
+                    whole = _frag(tr_dict, "%dM1" % gv, ctx)
+                    mag = whole or _frag(tr_dict, "0M1", ctx)
+                    missing = 2
             mag = of + mag.rstrip("_")
-            if gv == 1 and thousandplex == 1 and (flags & K.NUM_OMIT_1_THOUSAND):
+            if whole or gv == 1 and thousandplex == 1 and (flags & K.NUM_OMIT_1_THOUSAND):
                 body = ""  # "mil" not "one thousand" (es)
             else:
                 # numbers.c:1317: the count of a magnitude the language marks in numbers2 uses
