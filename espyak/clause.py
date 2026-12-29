@@ -19,6 +19,7 @@ Reference: espeak-ng 1.52.0 translate.c (TranslateClause, TranslateWord, Transla
 translateword.c (TranslateWord3) and dictionary.c (LookupDictList).
 """
 import re
+import unicodedata
 from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from espyak import constants as K
@@ -44,6 +45,10 @@ if TYPE_CHECKING:
 
 SWITCH = "_^_"                      # phonSWITCH + language: translate the word in that language
 _TABLE_OPEN, _TABLE_CLOSE = "\ue010", "\ue011"  # a phoneme table switch inside a phoneme string
+# espeak reads thousands groups to the end of its clause buffer (N_TR_SOURCE); longer than that is
+# not a number, and int() refuses more than 4300 digits
+_MAX_GROUPED_DIGITS = 800
+_DIGIT_RE = re.compile(r"\[\[.*?(?:\]\]|\Z)|\d+", re.S)     # phoneme input, or decimal digits
 _TABLE_RE = re.compile("%s([^%s]*)%s" % (_TABLE_OPEN, _TABLE_CLOSE, _TABLE_CLOSE))
 _PRIMARY_RE = re.compile(r"(?<!')'(?!['!])")
 _CONTEXT = 60                       # characters of the clause the rules can see on each side
@@ -84,6 +89,16 @@ class _Buffer:
         return before, after + " \0"
 
 
+def _ascii_digits(text: str) -> str:
+    """Write the decimal digits of other scripts (Arabic, Devanagari, full width...) as 0-9, so
+    that they are read as numbers. espeak-ng drops them. ``[[phoneme input]]`` is not changed."""
+    if text.isascii():
+        return text
+    return _DIGIT_RE.sub(
+        lambda m: m[0] if m[0][0] == "[" or m[0].isascii()
+        else "".join(str(unicodedata.decimal(c)) for c in m[0]), text)
+
+
 class ClauseTranslator:
     """Clause-level translation for one :class:`espyak.api.G2P`."""
 
@@ -114,6 +129,7 @@ class ClauseTranslator:
         self.phonemes = ClausePhonemes(g2p._phsource, self.table, config,
                                        g2p._voice_cfg.replaces)
         self.voice = self               # the voice's own translator (C: `translator`)
+        self._foreign: List["ClauseTranslator"] = []    # other languages used in this text
         self._token_len = max(len(m) for m in self.table.phonemes)
         self._reset()
 
@@ -139,6 +155,9 @@ class ClauseTranslator:
                   separator: Optional[str] = None) -> str:
         """Translate text, clause by clause. The clauses are joined with a space."""
         out = []
+        self._foreign = []
+        if not self.g2p.force_compat:
+            text = _ascii_digits(text)
         for clause in read_clauses(text, self.options):
             rendered = self._translate_clause(clause, ipa, tie, separator)
             if rendered:
@@ -199,7 +218,9 @@ class ClauseTranslator:
         switch_to: Optional[PhonemeTable] = None
 
         if wflags & K.FLAG_PHONEMES:
-            flags, ph = K.FLAG_FOUND, buf.word(pos)
+            # the private characters that mark a change of table are not phoneme input
+            ph = buf.word(pos).replace(_TABLE_OPEN, "").replace(_TABLE_CLOSE, "")
+            flags = K.FLAG_FOUND
         else:
             original = list(buf.word(pos))
             flags, ph, replaced = self._translate(buf, pos, words, ix, True)
@@ -397,7 +418,11 @@ class ClauseTranslator:
     def _translate_foreign(self, other: "ClauseTranslator", buf: _Buffer, pos: int,
                            words: List[Word], ix: int, replaced: Optional[str]
                            ) -> Tuple[int, str, Optional[str]]:
-        """Translate a word with the translator of another language."""
+        """Translate a word with the translator of another language. What it expects of the next
+        word lasts until the end of the text, over the end of a clause, as in espeak."""
+        if not any(other is t for t in self.voice._foreign):
+            other._reset()              # the translator is shared: forget the texts before this one
+            self.voice._foreign.append(other)
         other.is_sentence = self.is_sentence
         other.upper_count, other.lower_count = self.upper_count, self.lower_count
         other.switched = True
@@ -1086,7 +1111,8 @@ class ClauseTranslator:
             if not step or nxt is None or nxt.flags & K.FLAG_MULTIPLE_SPACES:
                 break
             group = buf.chars[end + step:end + step + 3]
-            if (len(group) < 3 or not all(is_digit(c) for c in group)
+            if (len(group) < 3 or len(digits) > _MAX_GROUPED_DIGITS
+                    or not all(is_digit(c) for c in group)
                     or is_digit(buf.at(end + step + 3))):
                 break
             digits += "".join(group)
