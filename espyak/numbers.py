@@ -133,8 +133,20 @@ def _single_stress(ph):
     return "".join(chars)
 
 
+def _hundred_and(tr_dict, tens_units, ctx, flags):
+    """The "and" after the hundreds (LookupNum3, numbers.c:1396). With NUM_SINGLE_AND (bg) it is
+    left out when there is already one between the tens and the units."""
+    if not flags & K.NUM_HUNDRED_AND:
+        return ""
+    if (flags & K.NUM_SINGLE_AND and tens_units > 20 and tens_units % 10
+            and not _frag(tr_dict, str(tens_units), ctx)):
+        return ""
+    return _frag(tr_dict, "0and", ctx)
+
+
 def _three_digit(tr_dict, value, ctx, flags=0, final=True, femin=False):
-    """0..999 -> phonemes (no leading/trailing magnitude)."""
+    """0..999 -> phonemes (no leading/trailing magnitude). With NUM_1900 also 1900..1999, as
+    "nineteen hundred..." (LookupNum3, numbers.c:1304)."""
     hundreds, tens_units = divmod(value, 100)
     out = ""
     if hundreds:
@@ -145,12 +157,13 @@ def _three_digit(tr_dict, value, ctx, flags=0, final=True, femin=False):
             out += lex
         else:
             if not (hundreds == 1 and (flags & K.NUM_OMIT_1_HUNDRED)):
-                out += _digit(tr_dict, hundreds, ctx, final=False)  # before "hundred"
+                # before "hundred"
+                out += (_digit(tr_dict, hundreds, ctx, final=False) if hundreds < 10
+                        else _tens_units(tr_dict, hundreds, ctx, flags, final=False))
             out += _frag(tr_dict, "0c", ctx)
     if tens_units:
         if hundreds:
-            if flags & K.NUM_HUNDRED_AND:
-                out += _frag(tr_dict, "0and", ctx)
+            out += _hundred_and(tr_dict, tens_units, ctx, flags)
             out += "||"  # break between hundreds and the tens/units
         out += _tens_units(tr_dict, tens_units, ctx, flags, final, femin)
     return out
@@ -206,14 +219,17 @@ def parse_roman(word):
     return acc
 
 
-def _num2_ordinal(tr_dict, value, ctx, flags, flags2, ph_ord2, ph_ord2x):
+def _num2_ordinal(tr_dict, value, ctx, flags, flags2, ph_ord2, ph_ord2x, whole=True,
+                  ord_type="o"):
     """Ordinal reading of a 1..99 value (port of LookupNum2's is_ordinal path, numbers.c:1006).
 
     Called with control bits ordinal|final|tens-units-only (0x7) — the state TranslateNumber
     passes for a standalone <100 ordinal, which is every Roman ordinal in an/it/da/bg/fo/kl
     (max_roman<=49) and the <100 range for hu. `ph_ord2` is the ordinal ending suffix
     (Lookup `_#<roman_suffix>`, e.g. it/an "º"->"o"/"eno"); `ph_ord2x` its alternate
-    (`_x#<suffix>`, used with the special `_%dox` standalone forms, LANG=an)."""
+    (`_x#<suffix>`, used with the special `_%dox` standalone forms, LANG=an). `whole` says that
+    there are no hundreds before the value, which is what the `_%dox` forms need. `ord_type` "q" is a second
+    kind of ordinal (hu, a day before a word such as `között`)."""
     units = value % 10
     tens = value // 10
     ph_ordinal = ph_ord2
@@ -221,10 +237,9 @@ def _num2_ordinal(tr_dict, value, ctx, flags, flags2, ph_ord2, ph_ord2x):
     ph_digits = ""
     found = False
     found_ordinal = False
-    ord_type = "o"
     # control&4 (tens+units only): a special standalone ordinal `_%dox` (irregular ordinals —
     # it primo/terzo/quarto, an) wins over the regular `_%do` stem.
-    s = _frag(tr_dict, "%d%sx" % (value, ord_type), ctx)
+    s = _frag(tr_dict, "%d%sx" % (value, ord_type), ctx) if whole else ""
     if s:
         found = True
         ph_digits = s
@@ -266,6 +281,8 @@ def _num2_ordinal(tr_dict, value, ctx, flags, flags2, ph_ord2, ph_ord2x):
                 u = _frag(tr_dict, "%d%s" % (units, ord_type), ctx)  # ordinal unit `_%do`
                 if u:
                     found_ordinal = True
+            if not u and flags & K.NUM_SWAP_TENS:
+                u = _frag(tr_dict, "%da" % units, ctx)  # de "ein" und zwanzigste
             if not u:
                 u = _frag(tr_dict, "%d" % units, ctx)
             ph_digits = u
@@ -322,21 +339,74 @@ def _ordinal_stem(tr_dict, value, ctx):
     return _frag(tr_dict, "%dx" % tens, ctx) + _ordinal_stem(tr_dict, units, ctx)
 
 
-def translate_ordinal(tr_dict, digits, suffix, ctx=None, flags=K.NUM_HUNDRED_AND):
+def translate_ordinal(tr_dict, digits, suffix, ctx=None, flags=K.NUM_HUNDRED_AND, year=False,
+                      flags2=0, endings=None, ord_type="o"):
     """Translate an ordinal like '21st'/'100th': cardinal for the high part, ordinal stem
-    for the final tens/units, then the suffix ending (`_#st` etc.)."""
+    for the final tens/units, then the suffix ending (`_#st` etc.). `year` is the one of
+    :func:`translate_number`. With `endings`, the phonemes of the ending and of its alternate,
+    the tens and units are read by :func:`_num2_ordinal`, as espeak does."""
     if ctx is None:
         ctx = _num_ctx(tr_dict)
     n = int(digits)
     tens_units = n % 100
+    if endings is not None:
+        return _ordinal_number(tr_dict, n, ctx, flags, flags2, endings, ord_type, year)
     if n < 100:
         return _ordinal_stem(tr_dict, n, ctx) + _frag(tr_dict, "#" + suffix, ctx)
-    out = translate_number(tr_dict, str(n - tens_units), ctx, flags)
+    out = translate_number(tr_dict, str(n - tens_units), ctx, flags, year=year)
     if tens_units:
         return (out + "||" + _ordinal_stem(tr_dict, tens_units, ctx)
                 + _frag(tr_dict, "#" + suffix, ctx))
     # round hundred/thousand: the ending is a separate word ("hundred  th")
     return out + "||" + _frag(tr_dict, "#" + suffix, ctx)
+
+
+def _ordinal_number(tr_dict, n, ctx, flags, flags2, endings, ord_type, year):
+    """Ordinal reading of a whole number, the is_ordinal path of LookupNum3 (numbers.c:1255).
+    `endings` are the phonemes of the written ending and of its alternate."""
+    thousands, rest = divmod(n, 1000)
+    if year and flags & K.NUM_1900 and 1900 <= n <= 1999:
+        thousands, rest = 0, n
+    hundreds, tens_units = divmod(rest, 100)
+    out = ""
+    if thousands and not rest:
+        # a round thousand: "_%dM1o", or the number and "_0M1o"
+        out = _frag(tr_dict, "%dM1o" % thousands, ctx) if thousands < 1000 else ""
+        if not out:
+            stem = _frag(tr_dict, "0M1o", ctx) if thousands < 1000 else ""
+            if not stem:
+                out = translate_number(tr_dict, str(n), ctx, flags, flags2=flags2)
+            elif thousands == 1 and flags & K.NUM_OMIT_1_THOUSAND:
+                out = stem
+            else:
+                out = _three_digit(tr_dict, thousands, ctx, flags, final=False) + "||" + stem
+    elif thousands:
+        out = translate_number(tr_dict, str(n - rest), ctx, flags, flags2=flags2) + "||"
+    multiple = bool(flags2 & K.NUM2_MULTIPLE_ORDINAL)
+    if hundreds:
+        word = _frag(tr_dict, "%dCo" % hundreds, ctx) if multiple or not tens_units else ""
+        if word:
+            out += word + (endings[0] if tens_units else "")
+        else:
+            stem = "" if tens_units else _frag(tr_dict, "0Co", ctx)
+            word = _three_digit(tr_dict, hundreds * 100 + (1 if tens_units else 0), ctx,
+                                flags & ~K.NUM_HUNDRED_AND)
+            if tens_units:
+                word = word[:word.rindex("||")]
+            plain = _frag(tr_dict, "0C", ctx)
+            if stem and plain and not _frag(tr_dict, "%dC" % hundreds, ctx) and word.endswith(plain):
+                word = word[:-len(plain)] + stem
+            out += word
+    if not tens_units:
+        return out + ("||" + endings[0] if endings[0] else "") if n else \
+            _num2_ordinal(tr_dict, 0, ctx, flags, flags2, *endings, ord_type=ord_type)
+    if n > 100 and not multiple:
+        joint = _hundred_and(tr_dict, tens_units, ctx, flags)
+        out += joint + ("||" if joint or hundreds else "")
+    elif hundreds:
+        out += "||"
+    return out + _num2_ordinal(tr_dict, tens_units, ctx, flags, flags2, *endings, whole=n < 100,
+                               ord_type=ord_type)
 
 
 def _whole_fraction(tr_dict, frac, ctx, flags):
@@ -466,10 +536,16 @@ def _leading_zeros(tr_dict, digits, ctx):
 
 
 def translate_number(tr_dict, digits, ctx=None, flags=K.NUM_HUNDRED_AND, decimal_sep=".",
-                     flags2=0, break_numbers=K.BREAK_THOUSANDS, leading_zeros=True):
+                     flags2=0, break_numbers=K.BREAK_THOUSANDS, leading_zeros=True, year=False,
+                     grouped=False):
     """Translate a number (optionally with a decimal part) to a phoneme string with `||`
     word breaks. `flags` is the language's langopts.numbers bitfield (NUM_*). The fractional
-    part is read per the language's NUM_DFRACTION_* bits — see `_translate_fraction`."""
+    part is read per the language's NUM_DFRACTION_* bits — see `_translate_fraction`.
+
+    `year` says that the number was written as four digits without a separator: 1900 to 1999 are
+    then read by hundreds in a language with NUM_1900 (en 1984 "nineteen hundred eighty four",
+    but 1,984 "one thousand nine hundred"). `grouped` says that the thousands were written apart:
+    espeak then reads each group as a word of its own, with a pause after it."""
     if ctx is None:
         ctx = _num_ctx(tr_dict)
     if decimal_sep in digits:
@@ -495,6 +571,8 @@ def translate_number(tr_dict, digits, ctx=None, flags=K.NUM_HUNDRED_AND, decimal
         return zeros + "||" + body if zeros else body
     if int(digits) == 0:
         return _frag(tr_dict, "0", ctx)
+    if year and flags & K.NUM_1900 and 1900 <= int(digits) <= 1999:
+        return _three_digit(tr_dict, int(digits), ctx, flags)
     groups = _split_groups(digits, break_numbers)
     parts = []
     higher_emitted = False
@@ -559,7 +637,7 @@ def translate_number(tr_dict, digits, ctx=None, flags=K.NUM_HUNDRED_AND, decimal
         # ("één miljoen_ tweehonderd…" -> tʋˈeː primary), as does any magnitude group once a higher
         # one has already been spoken (1002345 -> "…miljoen tʋˈeː dˌœyzɛnt drˈi…": the twee-duizend
         # section keeps its own phrase even though its count is < 10).
-        pause_next = gv >= 10 or thousandplex >= 2 or higher_emitted
+        pause_next = grouped or gv >= 10 or thousandplex >= 2 or higher_emitted
         higher_emitted = True
         parts.append(part)
     return "||".join(p for p in parts if p)

@@ -14,6 +14,7 @@ Reference: espeak-ng 1.52.0 dictionary.c (MatchRule:1484, TranslateRules:2080).
 import re
 import unicodedata
 from espyak import constants as K
+from espyak.language_data import AL_WORDS, alphabet_from_char
 from espyak.phoneme_tab import phVOWEL, phSTRESS, phLIQUID, phSTOP, phNASAL, phINVALID, phPAUSE, Phoneme
 
 # A no-tie barrier ('|' in phoneme strings): keep it as a passthrough token through
@@ -124,6 +125,8 @@ def _utf8_back(buf, i):
     except (UnicodeDecodeError, ValueError):
         return buf[i], 1
 
+
+_LOWER_HUNDRED_RE = re.compile(r"_[0-9]+c0?")
 
 class Translator:
     """Translator state for the rules engine, configured per language."""
@@ -331,7 +334,9 @@ class DictList:
                 self._parse_line(raw)
 
     def _parse_line(self, raw):
-        ix = raw.find("//")
+        # "//" starts a comment, except in a multi-word entry: "(http ://)"
+        start = raw.find(")") if raw.startswith("(") else 0
+        ix = raw.find("//", max(start, 0))
         if ix >= 0:
             raw = raw[:ix]
         line = raw.strip()
@@ -391,6 +396,8 @@ class DictList:
         if word in ("$textmode", "$phonememode") and not tokens:
             self.text_mode = (word == "$textmode")
             return
+        if _LOWER_HUNDRED_RE.fullmatch(word):
+            return  # eu "_9c": espeak asks for "_9C", and never finds this entry
         phon_tokens = []
         for tok in tokens:
             # a condition marker is "?N" or "?!N" (? + digit); a token like "?ila:h" is
@@ -475,6 +482,13 @@ class DictList:
         condition/flag checks against the context (an LookupContext). A returned
         phonemes of "" with flags1!=None means flags-only (use rules).
         """
+        found = self.lookup_entry(word, ctx)
+        return (None, None) if found is None else found[:2]
+
+    def lookup_entry(self, word, ctx):
+        """The entry LookupDict2 selects for `word`: (phonemes, flags1, flags2), or None.
+
+        The number of following words a multi-word entry covers is left in ``ctx.skipwords``."""
         self._last_accent = False
         entries = self.words.get(word.lower()) or self.words.get(_nfc_compose(word.lower()))
         if not entries and len(word) == 2 and word[1] == ":":
@@ -483,7 +497,7 @@ class DictList:
             # yields the bare "A:" token, which otherwise misses the dict and reads as a short vowel.
             entries = self.words.get(word[0].lower()) or self.words.get(_nfc_compose(word[0].lower()))
         if not entries:
-            return None, None
+            return None
         for entry in reversed(entries):
             ok, flags1, flags2, stress = self._eval(entry, ctx)
             if not ok:
@@ -494,8 +508,8 @@ class DictList:
             # rules. FLAG_ACCENT lives in flags2, which we don't return, so signal it here.
             if (flags2 & K.FLAG_ACCENT) and not entry.phonemes:
                 self._last_accent = True
-            return entry.phonemes, flags1
-        return None, None
+            return entry.phonemes, flags1, flags2
+        return None
 
     def multiword_skip(self, word, following, dict_condition=0,
                        first_upper=False, all_upper=False):
@@ -567,9 +581,18 @@ class DictList:
             # context (isolated-word lookup / lookup_flags) ctx.following is empty and a multi-word
             # entry can never fire — preserving the historical isolated-word behaviour.
             rest = entry.rest.split()
-            foll = ctx.following
-            if len(foll) < len(rest) or any(foll[k] != rest[k] for k in range(len(rest))):
-                return False, 0, 0, None
+            if not rest:
+                pass            # "(quelqu'un)" is compiled as a plain one-word entry
+            elif ctx.text is not None:
+                if not ctx.text.startswith(" ".join(rest) + " "):
+                    return False, 0, 0, None
+                # LookupDict2 sets dictionary_skipwords here, before the conditions below
+                ctx.skipwords = len(rest)
+                flags1 |= K.FLAG_SKIPWORDS
+            else:
+                foll = ctx.following
+                if len(foll) < len(rest) or any(foll[k] != rest[k] for k in range(len(rest))):
+                    return False, 0, 0, None
         # condition checks (LookupDict2 tail)
         if (flags2 & K.FLAG_STEM) and not ctx.suffix_removed:
             return False, 0, 0, None
@@ -592,7 +615,11 @@ class DictList:
         if (flags1 & K.FLAG_NEEDS_DOT) and not ctx.has_dot:
             return False, 0, 0, None
         if flags2 & K.FLAG_ATEND:
-            if ctx.clause_ctx:
+            if ctx.text is not None:
+                # LookupDict2: the matched words end before the end of the clause
+                if (len(" ".join(rest)) + 1 if entry.multiword and rest else 0) < ctx.to_end:
+                    return False, 0, 0, None
+            elif ctx.clause_ctx:
                 # $atend = "use this pronunciation at end of clause" (LookupDict2: word_end <
                 # clause_end). A multi-word entry's span ends after its follow-words, so it is at
                 # clause end only when it consumes ALL remaining words; a single-word entry only
@@ -606,11 +633,16 @@ class DictList:
             return False, 0, 0, None
         if (flags2 & K.FLAG_SENTENCE) and not ctx.sentence:
             return False, 0, 0, None
-        if (flags2 & K.FLAG_VERB) and not ctx.expect_verb:
-            return False, 0, 0, None
+        if flags2 & K.FLAG_VERB:
+            if not ctx.expect_verb and not (ctx.expect_verb_s and ctx.suffix_is_s):
+                return False, 0, 0, None
+            if ctx.after_to and ctx.suffix_is_s:
+                return False, 0, 0, None    # lang=en: no verb form with -s after 'to'
         if (flags2 & K.FLAG_PAST) and not ctx.expect_past:
             return False, 0, 0, None
-        if (flags2 & K.FLAG_NOUN) and not ctx.expect_noun:
+        if (flags2 & K.FLAG_NOUN) and (not ctx.expect_noun or ctx.suffix_v):
+            return False, 0, 0, None
+        if (flags2 & K.FLAG_NATIVE) and ctx.switched:
             return False, 0, 0, None
         return True, flags1, flags2, stress
 
@@ -621,7 +653,9 @@ class LookupContext:
     def __init__(self, first_upper=False, all_upper=False, has_dot=False,
                  first_word=True, at_end=True, sentence=True, dict_condition=0,
                  expect_verb=0, expect_noun=0, expect_past=0, suffix_removed=False,
-                 prefix_removed=False, suffix_is_s=False, following=(), clause_ctx=False):
+                 prefix_removed=False, suffix_is_s=False, following=(), clause_ctx=False,
+                 expect_verb_s=0, suffix_v=False, after_to=False, switched=False,
+                 text=None, to_end=0):
         self.first_upper = first_upper
         self.all_upper = all_upper
         self.has_dot = has_dot
@@ -642,6 +676,14 @@ class LookupContext:
         # actual position (does the matched span reach the clause end?) instead of the historical
         # isolated-word at_end=True assumption. Only set for multi-word probing/rendering.
         self.clause_ctx = clause_ctx
+        # The clause-level translation (espyak.clause) looks the word up in the clause buffer:
+        self.expect_verb_s = expect_verb_s  # a verb with an -s suffix is expected
+        self.suffix_v = suffix_v            # the removed suffix is a verb suffix (SUFX_V)
+        self.after_to = after_to            # lang=en: the previous word is `to` ($alt7)
+        self.switched = switched            # the word is translated by a second language
+        self.text = text                    # the text after the word, or None (isolated word)
+        self.to_end = to_end                # characters between the word and the clause end
+        self.skipwords = 0                  # set by the lookup: words a multi-word entry covers
 
 
 def is_digit(c):
@@ -1970,7 +2012,7 @@ def _dollar_rule(tr, command, word_flags, dict_flags, buf=None, part_end=None):
             if dict_flags & (1 << (K.BITNUM_FLAG_ALT + (command & 0xf))):
                 return 0, 23
             return 1, 0
-        part = bytes(buf[2:part_end]).decode("utf-8", "replace").strip()
+        part = bytes(buf[getattr(tr, "word_start", 2):part_end]).decode("utf-8", "replace").strip()
         pflags = d.lookup_flags(part, tr.dict_condition) if part else 0
         if command == K.DOLLAR_LIST:
             if (pflags & K.FLAG_FOUND) and not (pflags & K.FLAG_ONLY):
@@ -2032,7 +2074,7 @@ def _is_vowel_letter(tr, ch):
             or c in syll or c in _ACCENTED_VOWELS)
 
 
-def _unpronounceable(tr, word, posn=0):
+def _unpronounceable(tr, word, posn=0, context=None):
     """Port of Unpronouncable (translateword.c:1114): a word with no dict pronunciation whose first
     vowel is deeper than max_initial_consonants+1 letters in (counting from the start, NOT counting a
     leading LOPT_UNPRONOUNCABLE char — default 's') is "unpronouncable" and spoken letter by letter
@@ -2040,13 +2082,21 @@ def _unpronounceable(tr, word, posn=0):
     with no vowel at all (vowel_posn stays 9 > max+1) is the limiting case (en th, ca Mgfc).
 
     Latin-script, non-tonal languages only — others render native/tone-marked vowels not in the
-    Latin vowel set. `posn` is the peel position (an apostrophe is only an end-marker after posn 0)."""
+    Latin vowel set. `posn` is the peel position (an apostrophe is only an end-marker after posn 0).
+    `context` is the text on both sides of the word, for the rules (see translate_rules)."""
     cfg = tr.config
     if not word or len(word) < 2:
         return False
-    if cfg.get("letter_bits_offset", 0) or cfg.get("tone_language"):
+    clause = getattr(tr, "unmatched", None) is not None   # called by espyak.clause: every script
+    if cfg.get("letter_bits_offset", 0) and not clause or cfg.get("tone_language"):
         return False
     lopt = cfg.get("lopt_unpronouncable", ord("s"))
+    if clause and word:
+        offset = tr.letter_bits_offset
+        script = alphabet_from_char(ord(word[0]))
+        if (offset and word[0] < "\u0241"
+                or script is not None and not script[0] <= offset <= script[1]):
+            return False        # another script: the rules switch to another language
     if lopt == 1:  # LOPT_UNPRONOUNCABLE==1: check disabled (many langs)
         return False
     if word[0] in (" ", "'"):
@@ -2063,12 +2113,12 @@ def _unpronounceable(tr, word, posn=0):
             c1 = ch
         if not (ch == "'" and lopt == 3):  # LOPT_UNPRONOUNCABLE==3: don't count apostrophe
             count += 1
-        if _is_vowel_letter(tr, ch):
+        if tr.is_vowel(ord(ch)) if clause else _is_vowel_letter(tr, ch):
             vowel_posn = count
             break
         if ch != "'" and not ch.isalpha():
             return False
-        if ord(ch) >= 0x250:
+        if ord(ch) >= 0x250 and not clause:
             # a non-Latin letter (Cyrillic/Greek/Indic/...) whose native vowels aren't in the Latin
             # vowel set — not a Latin acronym. Guards languages that don't set letter_bits_offset
             # (ky/mk/nog/ba are Cyrillic but leave it unset, so the offset check alone misses them).
@@ -2077,13 +2127,13 @@ def _unpronounceable(tr, word, posn=0):
         # LOPT_UNPRONOUNCABLE==2 (de/en/es): the deep-vowel decision is delegated to Unpronouncable2
         # (translateword.c:1173), a *_rules test — checked BEFORE the leading-`s` adjustment and the
         # max_initial_consonants heuristic (which are the else-path for langs with a shallow vowel).
-        return unpronounceable2(tr, word)
+        return unpronounceable2(tr, word, context)
     if c1 is not None and ord(c1) == lopt:
         vowel_posn -= 1  # disregard a leading LOPT_UNPRONOUNCABLE char (default 's') when counting
     return vowel_posn > (cfg.get("max_initial_consonants", 3) + 1)
 
 
-def unpronounceable2(tr, word):
+def unpronounceable2(tr, word, context=None):
     """Port of Unpronouncable2 (translateword.c:1187). For LOPT_UNPRONOUNCABLE==2 languages
     (en/de/es), reruns the letter-to-sound rules over `word` under FLAG_UNPRON_TEST instead of the
     generic vowel-depth heuristic. Under that flag MatchRule only lets start-anchored rules
@@ -2095,12 +2145,12 @@ def unpronounceable2(tr, word):
     if mnem is None:
         return False  # no phoneme index available: fall back to pronounceable (unchanged behaviour)
     _ph, end_flags, _ep = translate_rules(tr, word, mnem, word_flags=K.FLAG_UNPRON_TEST,
-                                          pre_substituted=True)
+                                          pre_substituted=True, context=context)
     return (end_flags == 0) or bool(end_flags & K.SUFX_UNPRON)
 
 
 def translate_rules(tr, word, mnem_index, word_flags=0, want_endings=False, dict_flags=0,
-                    left_ctx="", right_ctx="", pre_substituted=False):
+                    left_ctx="", right_ctx="", pre_substituted=False, context=None):
     """Port of TranslateRules (dictionary.c:2080) for a single space-free word.
 
     Returns (phonemes, end_type, end_phonemes). When `want_endings` and a standard
@@ -2116,6 +2166,9 @@ def translate_rules(tr, word, mnem_index, word_flags=0, want_endings=False, dict
     separated from the word by a space, framed by the \\x00 sentinels). This is what
     lets the digit-context punctuation rules fire — ``D_) : (_DD_`` (omit colon in a
     time), ``D_) - (_D`` (dash), ``__) - (_D`` (minus) — for an isolated ``:`` or ``-``.
+
+    ``context`` is the pair (text before, text after) of the clause buffer itself, spaces and
+    ``\\x00`` ends included, for a caller that has it; it replaces left_ctx/right_ctx.
     """
     rules = tr.rules
     # SubstituteChar (translate.c:784) runs ONCE, at clause tokenisation (TranslateChar,
@@ -2130,13 +2183,23 @@ def translate_rules(tr, word, mnem_index, word_flags=0, want_endings=False, dict
     wb = word.encode("utf-8")
     lb = (left_ctx.encode("utf-8") + b" ") if left_ctx else b""
     rb = (b" " + right_ctx.encode("utf-8")) if right_ctx else b""
-    buf = bytearray(b"\x00 " + lb + wb + rb + b" \x00")
-    p = 2 + len(lb)             # index of first letter of the word (past any left context)
-    end = 2 + len(lb) + len(wb)  # index of the space right after the word
+    if context is not None:
+        before = context[0].encode("utf-8")
+        buf = bytearray(before + wb + context[1].encode("utf-8"))
+        word_start = len(before)
+    else:
+        buf = bytearray(b"\x00 " + lb + wb + rb + b" \x00")
+        word_start = 2 + len(lb)
+    p = word_start              # index of first letter of the word (past any left context)
+    end = word_start + len(wb)  # index of the space right after the word
+    tr.word_start = word_start
+    # what the clause-level translation does with characters the rules do not know
+    unmatched = getattr(tr, "unmatched", None)
     phonemes = ""
     tr.word_vowel_count = 0
     tr.word_stressed_count = 0
     any_alpha = 0
+    digits = 0
 
     prev_letter = None       # (source char, phonemes-length before it) — for the spell re-lookup
     while p < len(buf) and buf[p] not in (0, ord(" ")):
@@ -2150,6 +2213,13 @@ def translate_rules(tr, word, mnem_index, word_flags=0, want_endings=False, dict
             # tonal languages map a tone digit to a tone phoneme via the rules (cmn 3 -> 214 in the
             # default `.group`). Try the rules first; only fall back to the digit-name number lookup
             # if nothing matches (so en `mp3` still says "three").
+            if unmatched is not None and not tr.config.get("tone_language"):
+                digits += 1
+                phonemes = _append(tr, phonemes, unmatched(chr(wc)), mnem_index)
+                if digits % 2 == 0:
+                    phonemes += "_!"
+                p += wc_bytes
+                continue
             tm, tp = match_rule(tr, buf, p, 0, rules.default, word_flags, dict_flags)
             if tm.points > 0:
                 if tm.phonemes:
@@ -2227,15 +2297,16 @@ def translate_rules(tr, word, mnem_index, word_flags=0, want_endings=False, dict
                         if (want_endings and getattr(tr, "force_compat", False)
                                 and not (word_flags & K.FLAG_UNPRON_TEST)
                                 and bytes(buf[p_start + wc_bytes:end]) == b"s"
-                                and p_start > 2 + len(lb)):
+                                and p_start > word_start):
                             tr._compat_accent_s = True
                         # slice from the CHAR START (p_start), not the advanced p: the failed
                         # default match leaves p mid-character, which split the multi-byte
                         # accented char and corrupted the re-translated word (sjn fëanor).
-                        new_word = (buf[2:p_start] + bytes([base])
+                        new_word = (buf[word_start:p_start] + bytes([base])
                                     + buf[p_start + wc_bytes:end]).decode("utf-8", "replace")
                         return translate_rules(tr, new_word, mnem_index, word_flags,
-                                               want_endings, dict_flags, pre_substituted=True)
+                                               want_endings, dict_flags, left_ctx, right_ctx,
+                                               pre_substituted=True, context=context)
                     # unrecognised ASCII letter in a multi-letter word: espeak sets
                     # FLAG_SPELLWORD and re-translates as individual letters (dictionary.c:2274).
                     # mto foreign names (no rule for 'd' in amsterdam). Scoped to ASCII so non-ASCII
@@ -2245,12 +2316,13 @@ def translate_rules(tr, word, mnem_index, word_flags=0, want_endings=False, dict
                     # (আমার -> ˈa mˈɔ ˈakaɾ (bn)ɾˈɔ(as)), each letter by NAME and the unnamed letter
                     # switched to its alphabet's language (dictionary.c:2270, IsAlpha not ASCII-gated).
                     cfg = getattr(tr, "config", None) or {}
-                    if any_alpha > 1 and is_alpha(wc) and (
+                    if unmatched is None and any_alpha > 1 and is_alpha(wc) and (
                             wc < 0x80 or cfg.get("spell_word_foreign_letter")):
                         tr._spell_word = True
                         return phonemes, 0, ""
                     # unrecognised character: skip it
-                    p += (wc_bytes - 1)
+                    if unmatched is None:
+                        p += (wc_bytes - 1)
 
         # A character with NO rule match (in any group) that is non-alphabetic and non-combining
         # is spelled IN PLACE by its Unicode codepoint name (espeak's LookupLetter,
@@ -2267,6 +2339,33 @@ def translate_rules(tr, word, mnem_index, word_flags=0, want_endings=False, dict
             # unpronounceable — en `ph`/`bh`/`sh` peel their first consonant instead of pronouncing
             # the silent-h cluster (`_B) h`), rather than pronouncing through it.
             return "", 0, ""
+
+        if (unmatched is not None and not found and match1 is not None
+                and match1.points == 0):
+            # dictionary.c:2263: a letter that no rule knows makes espeak spell the word, any
+            # other character is spoken by its name
+            p = p_start + wc_bytes
+            if c not in rules.groups1 and is_alpha(wc):
+                # dictionary.c:2191, 2250: a word in another script is for another language
+                if tr.letter_bits_offset > 0 and wc <= 0x241:
+                    return "_^_en", 0, ""
+                script = alphabet_from_char(wc)
+                if (script is not None and script[4] & AL_WORDS
+                        and not script[0] <= tr.letter_bits_offset <= script[1]):
+                    return "_^_" + script[3], 0, ""
+            if word_flags & K.FLAG_UNPRON_TEST or 0x300 <= wc <= 0x36f:
+                continue
+            if is_alpha(wc):
+                if any_alpha > 1 or buf[p] > ord(" "):
+                    tr._spell_word = True
+                    return "", 0, ""
+                continue
+            # only a character without a rule group gets as far as the bracket test
+            name = unmatched(chr(wc), c not in rules.groups1)
+            if name.startswith("_^_"):
+                return name, 0, ""
+            phonemes = _append(tr, phonemes, name, mnem_index)
+            continue
 
         if match1 is not None and match1.points == 0:
             cfg = getattr(tr, "config", None) or {}
@@ -2321,7 +2420,7 @@ def translate_rules(tr, word, mnem_index, word_flags=0, want_endings=False, dict
                     pass  # ignore the prefix match
                 else:
                     if (end_type & K.SUFX_P) and ((end_type & 0x7f) == 0):
-                        end_type |= (p - 2)  # prefix length = chars consumed so far
+                        end_type |= (p - word_start)  # prefix length = chars consumed so far
                     return phonemes, end_type, match1.phonemes
             if match1.del_fwd is not None and 0 <= match1.del_fwd < len(buf):
                 # rewrite the marked forward 'e' to REPLACED_E so a later group skips it
@@ -2412,8 +2511,14 @@ def remove_ending(tr, word, end_type):
             if added:
                 stem.append("e")
                 end_flags |= K.FLAG_SUFX_E_ADDED
+        elif tr.translator_name == K.L("n", "l"):
+            # double the vowel before a final ASCII consonant: laten -> laat, not lat
+            last, vowel, before = ([0, 0, 0] + [ord(c) for c in stem])[:-4:-1]
+            if (last < 0x80 and vowel < 0x80 and tr.is_vowel(vowel)
+                    and tr.is_letter(last, K.LETTERGP_C) and not tr.is_vowel(before)):
+                stem.insert(-1, stem[-2])
         elif tr.config.get("suffix_add_e"):
-            # other langs (nl/de/af): espeak unconditionally re-adds suffix_add_e to the stem so
+            # other langs (de/af): espeak unconditionally re-adds suffix_add_e to the stem so
             # the re-translated stem keeps its open-syllable vowel length (nl deze: stem dez+e ->
             # de:z, not closed-short dEz). The S?e suffix rules mean "double the vowel".
             stem.append(tr.config["suffix_add_e"])
