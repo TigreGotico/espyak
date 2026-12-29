@@ -31,7 +31,7 @@ audit stays byte-exact.
 
 ## Clause path and word path
 
-The languages of `CLAUSE_LANGUAGES` (`espyak/language_data.py`) translate a whole clause to one phoneme list, as espeak-ng does ([Architecture](architecture.md#clause-path)). For them the gaps below that wait for the "clause-level phoneme-list rework" no longer apply: the `ru` `replace 03 a a#` order, the clause-level regressive voicing, the spelled letters and abbreviations, and the words that depend on the words around them. The rest of this page describes the word path of the other languages.
+The languages of `CLAUSE_LANGUAGES` (`espyak/language_data.py`) translate a whole clause to one phoneme list, as espeak-ng does ([Architecture](architecture.md#clause-path)). The rest of this page describes the word path, so it concerns the languages that are not in that list.
 
 What still differs on the clause path:
 
@@ -42,8 +42,11 @@ What still differs on the clause path:
 | hu | `3-as` | `hˈaːrmˌɑʃ` | `hˈaːromˌɑʃ` | the `e` variant of a number before a suffix (`hu_number_e`) is not ported |
 | lt | `47` | `…ɕimtʂeptʲiːnʲˈɪ` | `…ɕimtsʲeptʲiːnʲˈɪ` | `t` and the next `s;` are read as one phoneme |
 | el | `στ' αυτό` | `sˌiɣmatˈaf aftˈo` | `st aftˈo` | espeak-ng spells `στ'` |
-| hu, uk | `Hm...` | `hˈaːˌɛmmpontpontpont` | `hˈaːˌɛmm` | espeak-ng names the dots of an ellipsis |
-| es, it, ca | `a×b` | `a βˈe` | `a (en)tˈaɪmz(es) bˈe` | espeak-ng loses the replacement text of a symbol it takes from English |
+| hu | `Hm...` | `hˈaːˌɛmmpontpontpont` | `hˈaːˌɛmm` | espeak-ng names the dots of an ellipsis |
+| uk | `Hm...` | `(en)ˌeɪtʃˈɛm(uk)trˈe krˈapkɪ` | `(en)ˌeɪtʃˈɛm(uk)` | the same |
+| es | `a×b` | `a βˈe` | `a (en)tˈaɪmz(es) bˈe` | espeak-ng loses the replacement text of a symbol it takes from English |
+| it | `a×b` | `a bˈi` | `a (en)tˈaɪmz(it) bˈi` | the same |
+| ca | `a×b` | `ə βˈe` | `ə (en)tˈaɪmz(ca) bˈe` | the same |
 | fr | `ա` | `(en)ɑːmˈiːniən(fr)ˈaː` | `(en)ɑːmˈiːniən(hy)ˈaː(fr)` | two switches of language next to each other: espeak-ng reads the letter with the phonemes of the voice |
 | de | `aneinander` | `ˌan1aɪnˈandɜ` | `ˌanaɪnˈandɜ` | a typing error in `de_list` (`an1aIn`); espyak leaves the `1` out |
 
@@ -122,8 +125,7 @@ plus the rule-recoverable stress residue.
 
 | lang | input | oracle | got | class |
 |------|-------|--------|-----|-------|
-| la | `pro` | `pˈrɔ` | `prˈɔ` | onset-cluster stress: nonsyllabic `@-` as a pitch syllable (see floor #3) |
-| pt | `pròs` | `pɹˈuʃ` | `pɹˈʊʃ` | grave-accent vowel path short-circuits `o (s_ → =U` (see floor #1) |
+| la | `pro` | `pˈrɔ` | `prˈɔ` | onset-cluster stress: nonsyllabic `@-` as a pitch syllable (see [the floor](#the-clause-tonic-ordering-floor)) |
 | ko | `곗날` | jamo-by-jamo letter names | syllable render | `/`-variant `$text` respell buffer path |
 
 Closed entries of this bucket: `ru радио`, `tr ben`, `sr/hr/bs
@@ -157,43 +159,13 @@ same error made and corrected for `sr/hr/bs uxd`), but whose byte-exact port is 
 because espyak applies the clause-intonation tonic before the phoneme programs (via
 `set_word_stress(tonic=4)` at the nucleus re-render), where espeak applies it after
 (`CalcPitches`, post-`InterpretPhoneme`). Reproducing them needs the per-word render reworked
-into espeak's clause-level phoneme-list model, the same architectural change floor #3 needs.
-The clause path has this model, so item 2 and item 7 only concern the languages that are not on it.
+into espeak's clause-level phoneme-list model.
+The clause path has this model, and its languages match espeak-ng on the entries that were listed
+here (`ru могла`, `pt pròs` and `nl nadelige` with `force_compat`, `ro reacţiona`, `pl gnieść wgrał`).
+Two groups are left on the word path.
 
-1. **`pt pròs` - espeak multibyte `remove_accent` buffer bug (`pɹˈuʃ` vs `pɹˈʊʃ`).** This is
-   not synthesis. An instrumented C trace shows `ò` (UTF-8 `0xC3 0xB2`) matches no pt rule
-   group (`points==0`, pt has no 0xC3 group nor an `ò` group2 entry), so espeak hits the
-   `remove_accent` restart (dictionary.c:2229). That restart does an in-place byte
-   replacement `p[-1]=ix` on a 2-byte char, leaving the buffer malformed such that the `A) s
-   (_S1` rule's `RULE_ENDING` (`et=0xff800001`) is kept: espeak strips the final `-s`,
-   re-translates the isolated stem `prò`→`pɹˈu`, and appends `s#`. Plain `pros` produces the
-   same `RULE_ENDING` while matching, but the winning `s`-rule discards it (`end_type=0`), so
-   no strip happens. espyak's clean-UTF-8 `remove_accent` rebuilds `pros` and re-translates
-   it whole → `o (s_ → =U` → lax `ʊ` (which is what plain `pros` gives, arguably more
-   correct). Reproducing the espeak output means replicating a malformed-multibyte-buffer
-   artifact that would affect any Latin word with a non-native accented vowel plus a final
-   `s` across all remove_accent languages, so it is deferred with C-evidence (one
-   nonsense-word headword, engine-wide risk to reproduce an espeak bug).
-2. **`ru` `a`/`ɑ` (`могла`/`смогла`/`побыла`).** This is not a synthesis allophone. The
-   mechanism is the voice file `lang/zle/ru` directive `replace 03 a a#`: in
-   `SubstitutePhonemes` (phonemelist.c:85-104), a word-final `a` in a non-primary syllable
-   (flag `0x2`: `(stresslevel & 0x7) > 3` skips stressed ones) is replaced by phoneme `a#`,
-   which renders IPA `a` and, unlike phoneme `a`, has no `thisPh(isMaxStress) →
-   ChangePhoneme(A)` branch, so it never becomes `A`/`ɑ`. For `$u2` `могла`, espeak's
-   `SetWordStress(tonic=-1)` leaves the final vowel secondary (`unstressed_wd2`=3), the
-   replace fires (3 ≯ 3) → `a#`, and only the later `CalcPitches` promotes the stress mark
-   to primary `ˈ`, after the programs, so `a#` is locked. espyak's clause-nucleus re-renders
-   the isolated word with `set_word_stress(tonic=4)`, promoting the final vowel to primary
-   (4) before the programs; the replace's `>3` guard then skips it and the `a` program fires
-   `ChangePhoneme(A)` → `ɑ`. This was verified with an instrumented espeak-ng 1.52
-   (`StressCondition`/`InterpretPhoneme`/`SubstitutePhonemes` prints): the oracle
-   `ph_list2` carries phoneme `a`, sl=3, and it is `SubstitutePhonemes` that swaps it to
-   `a#`. espyak already parses this directive (`VoiceConfig.replaces`) but never applies it.
-   The path is reachable, but a byte-exact fix for the isolated (nucleus) case is blocked by
-   the clause-tonic ordering above.
-3. **Two-level stress: nonsyllabic vowels as pitch syllables** (`la pro`/`prae`/`trans`
-   → `pˈrɔ` not `prˈɔ`; `ar ع` → `ˈʕʕˈaːjn`; and the clause-level `de ich habe es`,
-   `fr je le` nucleus relocation). espeak runs `SetWordStress` (which excludes a nonsyllabic
+1. **Two-level stress: nonsyllabic vowels as pitch syllables** (`la pro`/`prae`/`trans`
+   → `pˈrɔ` not `prˈɔ`; `ar ع` → `ˈʕʕˈaːjn`). espeak runs `SetWordStress` (which excludes a nonsyllabic
    `@-` from the stress count, dictionary.c GetVowelStress `!phNONSYLLABIC`) and then a
    separate intonation pass (`count_pitch_vowels`, intonation.c) that counts every `phVOWEL`,
    including nonsyllabic `@-`, as a pitch syllable (`SFLAG_SYLLABLE`, translate.c:618) and
@@ -203,33 +175,9 @@ The clause path has this model, so item 2 and item 7 only concern the languages 
    collapsed the `@-`. Reproducing this needs the per-word render reworked into espeak's
    clause-level phoneme-list model, exposing pre-intonation per-syllable stress levels, an
    engine-wide architectural change disproportionate to the handful of affected words.
-4. **`ro reacţiona` prefix-stress** (`rˌeaktsjˈona` vs `rˌeaktsjonˈa`): the shared de/nl/af
-   `confirm_prefix` branch places the primary one syllable earlier than espyak's stem
-   re-translation does. Reproducing it needs espeak's exact prefix-confirm loop.
-5. **`nl` `nadelige`/`nalatige` oracle `$2`-collapse** (`naːˈə`): a genuine espeak bug,
-   confirmed by instrumenting the oracle. The `$2` word matches the `@) ige [@]` suffix rule
-   and then espeak removes the final `-e` and recursively re-translates the stem
-   (`Translate 'nadelig'` / `Translate 'nalatig'`). Standalone `nadelig` → `naːdˈeːləx`
-   (full, correct), but the recursive re-translation inside `nadelige` truncates the stem:
-   the oracle's `ph_list2` is only `n aː ə` (`d eː l` dropped) → `naːˈə`. This is an oracle
-   self-inconsistency: espyak's default engine emits the correct full `naːdˈeːləɣə`.
-   Reproducing the truncation would require porting espeak's buggy
-   `RemoveEnding`/suffix-recursion control flow and gating it to `force_compat`, so it is
-   deferred as narrow, with a high risk of truncating other nl `-ige` words.
-6. **Base-engine deleted-phoneme / segmentation cases** (for example `is gegnum` `hn#`
+2. **Base-engine deleted-phoneme / segmentation cases** (for example `is gegnum` `hn#`
    mnemonic leak, `ko` Hangul jamo spelling): espeak's segmentation deletes or reorders
    phonemes via synthesis-time state that espyak's render does not model.
-7. **Clause-level regressive voicing runs after the phoneme programs, not before.**
-   espeak calls `SetRegressiveVoicing` on the whole clause list (phonemelist.c:214-216)
-   before `InterpretPhoneme` executes the phoneme programs. espyak renders word by word, so
-   the clause pass (`_apply_cross_word_voicing`) necessarily runs on lists whose programs
-   have already fired, and it only rewrites a phoneme where appending the next word changes
-   the result. Where a program has already substituted the word-final phoneme, the later
-   voicing pass sees a different phoneme from the one espeak saw: `pl gnieść wgrał` → oracle
-   `ɡɲʲˈɛʑdʑ vɡrˈaw`, espyak `ɡɲʲˈɛɕtɕ vɡrˈaw` (the word-final `Z;`/`dz;` have already been
-   rendered voiceless by their own programs, so the cross-word `v` finds nothing to switch).
-   Fixing this needs the per-word render reworked into espeak's clause-level phoneme-list
-   model, the same architectural change item 3 above is blocked on.
 
 These put a floor under byte-for-byte agreement.
 
@@ -254,12 +202,9 @@ phoneme-table layer is checked, not just the base dict:
 
 `python test/parity_audit.py --variants --cap 2000` prints the per-variant table. No result file is committed, so this page states no figure.
 
-**The dialect remainder is base-shared.** The lowest variants are exactly where the base
-language is lowest, and the same headwords fail in the base audit: `ru-cl`/`ru-LV` reproduce
-`ru` (the `a`/`ɑ` reduction plus word-initial schwa above), `es-419` reproduces `es`
-(the abbreviation/letter cases), `ca-ba`/`ca-nw` reproduce `ca`. These are not
-variant-layer bugs; they are the base-language fails of buckets A-C surfacing through the
-voice. No variant has a fail that the base language does not.
+**What is left is shared with the base language.** A variant translates with the rules and the
+dictionary of its base, on the same path (clause or word), so it differs from espeak-ng on the same
+words. The variants of `ru`, `es`, `ca`, `pt`, `en` and `fr` are on the clause path.
 
 ## Prioritized path (most gain first)
 
@@ -270,15 +215,10 @@ voice. No variant has a fail that the base language does not.
    languages.
 3. **Unported stress / `phonSYLLABIC` / regressive-voicing arms** (the closable slice of C)
    - `la` onset-cluster stress, `ky` leading secondary, `sr/hr/bs` voicing + syllabic-l.
-4. **`numbers.c` branches + `$N` fraction** (D) - Devanagari numerals, `$N` dollar
-   fraction.
+4. **`numbers.c` branches** (D) - Devanagari numerals.
 
-The clause-tonic-ordering floor (the `pt` grave-accent vowel path, the `ru` `replace 03 a a#`
-directive, the `nl` `$2`-collapse bug, the Hangul/segmentation deletions) is deterministic
-and G2P-reachable, not formant synthesis, but each byte-exact fix is either blocked by the
-clause-tonic-before-programs ordering (`ru`, floor #2/#3) or is a narrow, high-regression-risk
-port (`pt` accent path; `nl` buggy suffix recursion under `force_compat`). Chase these only
-after the buckets above, and only with the clause-level phoneme-list rework in hand.
+The clause-tonic-ordering floor goes away for a language when it moves to the clause path: measure it
+against espeak-ng and add it to `CLAUSE_LANGUAGES`.
 
 ---
 [← Divergences](divergences.md) · [Home](index.md) · [API and rule compiler review →](code-review/api-rule_compiler.md)
