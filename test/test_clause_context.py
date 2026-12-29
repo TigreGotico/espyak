@@ -137,8 +137,6 @@ NUMBERS = [
     ("es", "CO₂ y m²", "kˈo ðˈos i ˈɛme ðˈos"),
     ("en", "chapter IX", "tʃˈaptə ɹˌəʊmən nˈaɪn"),
     ("fr", "3.14", "tʁwa pwɛ̃ katˈɔʁz"),
-    ("ca", "3.14", "tɾˈɛs puŋ kətˈorzə"),
-    ("ca", "12345", "dˈodzə mˌil tɾˌesˈens kwəɾˌantəsˌiŋk"),
     ("de", "am 12.05.2024", "am tsvˈœlf pʊŋkt nˈʊl fˈʏnf pʊŋkt tsvˈaɪ tˈaʊzənt fˈiːɾ ʊnttsvˈantsɪç"),
     ("da", "den 12. juni", "dɛn tˈʌlfdə jˈʔunʔi"),
     ("nl", "de 3e keer", "də dˈɛrdə ˈeː kˈɪːr"),
@@ -153,11 +151,6 @@ NUMBERS = [
 
 # Runs of symbols, abbreviations and brackets.
 SYMBOLS = [
-    ("en", "a!=b", "ɐ nˈɒtiːkwəlz bˈiː"),
-    ("en", "a>=b", "ɐ ɡɹˈeɪtəɹˌɔːɹiːkwəl bˈiː"),
-    ("en", ".5%", "dɒtfˈaɪv pəsˈɛnt"),
-    ("en", "5.%", "fˈaɪv"),
-    ("nl", "a|b", "ˈaː pˈɛɪ pˈeː"),
     ("en", "https://example.org", "ˌeɪtʃtˌiːtˈiːpˌiːˈɛs kˈəʊlənslˌaʃslaʃ ɛɡzˈampəl dˈɒt ˈɔːɡ"),
     ("en", "the U.S.A.'s flag", "ðə jˌuːˌɛsˈeɪ z flˈaɡ"),
     ("fr", "« Bonjour »", "bɔ̃ʒˈuʁ"),
@@ -165,6 +158,24 @@ SYMBOLS = [
 ]
 
 # `[[...]]` holds phonemes, as in the espeak-ng program.
+ISSUE_22 = [
+    ("ca", "12345", "dˈodzə mˌil tɾˌesˈens kwəɾˌantəsˌiŋk"),
+    ("ca", "3.14", "tɾˈɛs puŋ kətˈorzə"),
+    ("en", ".5%", "dɒtfˈaɪv pəsˈɛnt"),
+    ("en", "5.%", "fˈaɪv"),
+    ("en", "a!=b", "ɐ nˈɒtiːkwəlz bˈiː"),
+    ("en", "a>=b", "ɐ ɡɹˈeɪtəɹˌɔːɹiːkwəl bˈiː"),
+    ("nl", "a|b", "ˈaː pˈɛɪ pˈeː"),
+]
+
+LARGE_NUMBERS = [
+    ("es", "1.000.000.000", "ˈuno mˈil miʝˈones"),
+    ("es", "2000000000", "dˈos mˈil miʝˈones"),
+    ("fr", "1 000 000 000 000", "mˈil miljˈaʁ"),
+    ("fr", "5000000000000", "sɛ̃k mˈil miljˈaʁ"),
+    ("en", "1,000,000,000,000,000,000,000,000,000,000,000", "wˈɒn θˈaʊzənd nɒnˈɪliən"),
+]
+
 OTHER_SCRIPTS = [
     ("it", "ж", "tʃɪrˈillɪko(ru)ʒˈɛ(it)"),
     ("fr", "ж", "(en)sɪɹˈɪlɪkʒˈɛː(fr)"),
@@ -192,6 +203,55 @@ def test_reads_the_clause(lang: str, text: str, want: str) -> None:
 @pytest.mark.parametrize("lang,text,want", CASES)
 def test_matches_oracle(oracle, lang: str, text: str, want: str) -> None:
     assert spoken(oracle(text, lang)) == want
+
+
+@pytest.mark.parametrize("lang,text,want", ISSUE_22)
+def test_issue_22_byte_for_byte(oracle, lang: str, text: str, want: str) -> None:
+    """These seven inputs are compared as they are, spaces included."""
+    assert g2p(lang).phonemize(text) == want
+    assert oracle(text, lang) == want
+
+
+@pytest.mark.parametrize("lang,text,want", LARGE_NUMBERS)
+def test_large_numbers(oracle, lang: str, text: str, want: str) -> None:
+    """A magnitude without a name of its own is said with two: es "mil millones"."""
+    assert spoken(g2p(lang).phonemize(text)) == want
+    assert spoken(oracle(text, lang)) == want
+
+
+@pytest.mark.parametrize("text,want", [
+    ("٥", "fˈaɪv"), ("５", "fˈaɪv"), ("१२", "twˈɛlv"), ("a ٥ b", "ɐ fˈaɪv bˈiː"),
+    ("[[k٥]] ٥", "k fˈaɪv"),
+])
+def test_digits_of_other_scripts(text: str, want: str) -> None:
+    """They are read as numbers, except in phoneme input. See docs/divergences.md."""
+    assert g2p("en").phonemize(text) == want
+
+
+def test_digits_of_other_scripts_force_compat(oracle) -> None:
+    """espeak-ng does not say them."""
+    engine = G2P("en", force_compat=True)
+    for text in ("٥", "５", "१२", "a ٥ b"):
+        assert spoken(engine.phonemize(text)) == spoken(oracle(text, "en"))
+
+
+def test_private_marker_in_phoneme_input() -> None:
+    """The characters that mark a change of phoneme table are ignored in phoneme input."""
+    assert g2p("en").phonemize("[[\ue010]]") == ""
+    assert g2p("en").phonemize("[[\ue010ru\ue011a]]") == g2p("en").phonemize("[[rua]]")
+
+
+def test_foreign_words_do_not_remember_the_text_before(oracle) -> None:
+    """What an English word announces in Russian text ends with the text, not with the clause."""
+    engine = g2p("ru")
+    for text in ("present", "They", "present", "They, present", "present"):
+        assert spoken(engine.phonemize(text)) == spoken(oracle(text, "ru"))
+
+
+def test_very_long_grouped_number() -> None:
+    """The number of digits is limited, so int() accepts them."""
+    assert g2p("fr").phonemize("1" + " 000" * 1434)
+    assert g2p("fr").phonemize("1" + " 234" * 1434)
 
 
 def test_no_state_is_left_from_the_text_before() -> None:
