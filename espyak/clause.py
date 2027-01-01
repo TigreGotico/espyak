@@ -20,7 +20,7 @@ translateword.c (TranslateWord3) and dictionary.c (LookupDictList).
 """
 import re
 import unicodedata
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Mapping, Optional, Pattern, Tuple
 
 from espyak import constants as K
 from espyak import language_data
@@ -48,7 +48,6 @@ _TABLE_OPEN, _TABLE_CLOSE = "\ue010", "\ue011"  # a phoneme table switch inside 
 # espeak reads thousands groups to the end of its clause buffer (N_TR_SOURCE); longer than that is
 # not a number, and int() refuses more than 4300 digits
 _MAX_GROUPED_DIGITS = 800
-_DIGIT_RE = re.compile(r"\[\[.*?(?:\]\]|\Z)|\d+", re.S)     # phoneme input, or decimal digits
 _TABLE_RE = re.compile("%s([^%s]*)%s" % (_TABLE_OPEN, _TABLE_CLOSE, _TABLE_CLOSE))
 _PRIMARY_RE = re.compile(r"(?<!')'(?!['!])")
 _CONTEXT = 60                       # characters of the clause the rules can see on each side
@@ -89,12 +88,20 @@ class _Buffer:
         return before, after + " \0"
 
 
-def _ascii_digits(text: str) -> str:
+def _digit_re(chars_ignore: Mapping[int, Optional[str]]) -> Pattern[str]:
+    """Match phoneme input, or decimal digits. A character that the clause reader drops (a soft
+    hyphen) can stand between the two brackets: the word splitter does not see it."""
+    dropped = "".join(re.escape(chr(c)) for c, new in chars_ignore.items() if not new)
+    gap = "[%s]*" % dropped if dropped else ""
+    return re.compile(r"\[%s\[.*?(?:\]%s\]|\Z)|\d+" % (gap, gap), re.S)
+
+
+def _ascii_digits(text: str, digit_re: Pattern[str]) -> str:
     """Write the decimal digits of other scripts (Arabic, Devanagari, full width...) as 0-9, so
     that they are read as numbers. espeak-ng drops them. ``[[phoneme input]]`` is not changed."""
     if text.isascii():
         return text
-    return _DIGIT_RE.sub(
+    return digit_re.sub(
         lambda m: m[0] if m[0][0] == "[" or m[0].isascii()
         else "".join(str(unicodedata.decimal(c)) for c in m[0]), text)
 
@@ -126,6 +133,7 @@ class ClauseTranslator:
             replacements=dict(g2p._rules.replacements or ()),
         )
         self.options.chars_ignore.update(config.get("chars_ignore", {}))
+        self._digit_re = _digit_re(self.options.chars_ignore)
         self.phonemes = ClausePhonemes(g2p._phsource, self.table, config,
                                        g2p._voice_cfg.replaces)
         self.voice = self               # the voice's own translator (C: `translator`)
@@ -157,7 +165,7 @@ class ClauseTranslator:
         out = []
         self._foreign = []
         if not self.g2p.force_compat:
-            text = _ascii_digits(text)
+            text = _ascii_digits(text, self._digit_re)
         for clause in read_clauses(text, self.options):
             rendered = self._translate_clause(clause, ipa, tie, separator)
             if rendered:

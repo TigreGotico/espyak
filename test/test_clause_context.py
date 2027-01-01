@@ -262,6 +262,8 @@ def test_large_numbers(oracle, lang: str, text: str, want: str) -> None:
 @pytest.mark.parametrize("text,want", [
     ("٥", "fˈaɪv"), ("５", "fˈaɪv"), ("१२", "twˈɛlv"), ("a ٥ b", "ɐ fˈaɪv bˈiː"),
     ("[[k٥]] ٥", "k fˈaɪv"),
+    # the word splitter does not see a soft hyphen or a U+200C between the brackets
+    ("[[k]\u00ad] ٥", "k fˈaɪv"), ("[[k]\u200c] ٥", "k fˈaɪv"), ("[\u00ad[k٥]] ٥", "k fˈaɪv"),
 ])
 def test_digits_of_other_scripts(text: str, want: str) -> None:
     """They are read as numbers, except in phoneme input. See docs/divergences.md."""
