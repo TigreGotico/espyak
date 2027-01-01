@@ -44,13 +44,20 @@ What still differs on the clause path:
 | el | `στ' αυτό` | `sˌiɣmatˈaf aftˈo` | `st aftˈo` | espeak-ng spells `στ'` |
 | hu | `Hm...` | `hˈaːˌɛmmpontpontpont` | `hˈaːˌɛmm` | espeak-ng names the dots of an ellipsis |
 | uk | `Hm...` | `(en)ˌeɪtʃˈɛm(uk)trˈe krˈapkɪ` | `(en)ˌeɪtʃˈɛm(uk)` | the same |
-| es | `a×b` | `a βˈe` | `a (en)tˈaɪmz(es) bˈe` | espeak-ng loses the replacement text of a symbol it takes from English |
-| it | `a×b` | `a bˈi` | `a (en)tˈaɪmz(it) bˈi` | the same |
-| ca | `a×b` | `ə βˈe` | `ə (en)tˈaɪmz(ca) bˈe` | the same |
 | fr | `ա` | `(en)ɑːmˈiːniən(fr)ˈaː` | `(en)ɑːmˈiːniən(hy)ˈaː(fr)` | two switches of language next to each other: espeak-ng reads the letter with the phonemes of the voice |
 | de | `aneinander` | `ˌan1aɪnˈandɜ` | `ˌanaɪnˈandɜ` | a typing error in `de_list` (`an1aIn`); espyak leaves the `1` out |
+| fr | `Ligne un\nLigne deux` | `lˈiɲ ˈœ̃\nlˈiɲ dˈø` | `lˈiɲ œ̃ lˈiɲ dˈø` | a line break starts a sentence in espeak-ng, and the word `un` keeps full stress |
+| en | `Line one\nLine two` | `lˈaɪn wˌɒn\nlˈaɪn tˈuː` | `lˈaɪn wˈɒn lˈaɪn tˈuː` | the same: `one` takes secondary stress before the line break |
+| en | `See etc..com now.` | `sˈiː ɛtsˈɛtɹə dˈɒt kˈɒm nˈaʊ` | `sˈiː ɛtsˈɛtɹə dˈɒt dˈɒt kˈɒm nˈaʊ` | espeak-ng skips one dot after a dotted abbreviation before a dot |
+| pt | `Veja Av..pt hoje.` | `vˈeʒɐ ˈav pˈoŋtʊ pˌetˈe ˈoʒɨ` | `vˈeʒɐ ˈav pˈoŋtʊ pˈoŋtʊ pˌetˈe ˈoʒɨ` | the same |
+| pt | `Ficamos juntos….eu acho.` | `fˌikˈɐ̃mʊʒ ʒˈũŋtʊʃ\neʊ ˈaʃʊ` | `fˌikˈɐ̃mʊʒ ʒˈũŋtʊʃ pˈoŋtw eʊ ˈaʃʊ` | espeak-ng starts a clause at the ellipsis and drops the dot |
+| it | `Il c.c. è chiuso` | `il tʃˌitʃˌiˌeːɡrˈave kjˈuzo` | `il tʃˌitʃˌiˈɛː kjˈuzo` | espeak-ng spells `è` by its dictionary name after an abbreviation |
+| it | `La u.s. è qui.` | `la ˌʊːˌɛsseˌeːɡrˈave kwˈi` | `la ˌʊːˌɛsseˈɛː kwˈi` | the same |
+| nl | `Dat is NÚ goed.` | `dɑt ɪs ˌɛnyˈaːixˌy ɣˈut` | `dɑt ɪs ˌɛnˌyˈaːixˌy ɣˈut` | one stress mark differs for an all-capital word |
+| fr | `çs` | `sˌesedˌijˈɛs` | `sˈɛs` | espeak-ng spells an unpronounceable group with `ç` or `à` letter by letter |
+| fr | `D.à` | `dˌeˌaaksɑ̃ɡʁˈav` | `dˌeˈa` | the same |
 
-`test/test_known_mismatches.py` holds the main cases.
+`test/test_known_mismatches.py` holds the main cases. With `separator="_"`, espeak-ng writes a separator for each phoneme, including phonemes with no text (`i_t_a_l_ˈi_ ɑ̃_n`); espyak leaves those gaps out. Kirshenbaum (`-x`) and `tie` match.
 
 ---
 

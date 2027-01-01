@@ -899,14 +899,20 @@ class ClauseTranslator:
             flags[0] |= K.FLAG_FOUND
         return ph
 
-    def _symbol(self, name: str, switched: bool = False) -> str:
-        """Lookup: the phonemes of a dictionary entry, without the context of a clause.
+    def _symbol_entry(self, name: str, switched: bool = False):
+        """The dictionary entry of a symbol, without the context of a clause.
         `switched` says that another language asks, which leaves $native entries out."""
+        if not self.dict.has_exact(name):
+            return None
         ctx = LookupContext(dict_condition=self.tr.dict_condition, first_word=False,
                             expect_verb=self.tr.expect_verb, expect_verb_s=self.expect_verb_s,
                             expect_noun=self.expect_noun, expect_past=self.expect_past,
                             sentence=self.is_sentence, switched=switched or self.switched)
-        entry = self.dict.lookup_entry(name, ctx) if self.dict.has_exact(name) else None
+        return self.dict.lookup_entry(name, ctx)
+
+    def _symbol(self, name: str, switched: bool = False) -> str:
+        """Lookup: the phonemes of a dictionary entry, without the context of a clause."""
+        entry = self._symbol_entry(name, switched)
         if entry is None or not entry[0]:
             return ""
         if entry[1] & K.FLAG_TEXTMODE:
@@ -917,6 +923,21 @@ class ClauseTranslator:
             self.word_phonemes, self.skipwords = saved
             return ph
         return entry[0]
+
+    def _symbol_flags(self, name: str, switched: bool = False) -> int:
+        """The flags C Lookup returns for a symbol (dictionary.c:2855). For a $textmode
+        replacement it is the flags of the first word of that text, not of the symbol."""
+        entry = self._symbol_entry(name, switched)
+        if entry is None or not entry[0]:
+            return 0
+        if not entry[1] & K.FLAG_TEXTMODE:
+            return entry[1]
+        text = _Buffer(list("\0  " + entry[0] + " \0"))
+        saved = self.word_phonemes, self.skipwords
+        try:
+            return self._translate_word(text, 3, [Word(3)], 0)[0]
+        finally:
+            self.word_phonemes, self.skipwords = saved
 
     # -- letters ------------------------------------------------------------------------------
 
@@ -932,7 +953,7 @@ class ClauseTranslator:
         if name or self.english or self._symbol("_" + c):
             return name
         english = self.g2p._switch_g2p("en")
-        if english is not None and english.clause_translator()._symbol(c, switched=True):
+        if english is not None and english.clause_translator()._symbol_flags(c, switched=True):
             return SWITCH
         return ""
 

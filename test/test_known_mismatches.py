@@ -15,7 +15,6 @@ CASES = [
     ("hu", "3-as", "the short form of a number before a suffix"),
     ("lt", "47", "t and the next s are read as one phoneme"),
     ("el", "στ' αυτό", "the oracle spells στ'"),
-    ("es", "a×b", "the oracle loses the name it takes from English"),
     ("hu", "Hm...", "the oracle names the dots of an ellipsis"),
 ]
 
