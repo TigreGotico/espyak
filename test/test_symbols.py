@@ -61,8 +61,44 @@ def test_slash_still_isolated(oracle, lang, text):
 @pytest.mark.parametrize("lang,text,want", [
     ("pt", "a//b", "ɐ bˈe"),
     ("pt", "a/=b", "ɐ iɡwˈɐl bˈe"),
-    ("en", "a//b", "ɐ slˈaʃ slˈaʃ bˈiː"),
-    ("en", "http://x.com", "ˌeɪtʃtˌiːtˌiːpˈiː slˈaʃ slˈaʃ ksdˈɒtkɒm"),
+    ("en", "a//b", "ɐ slˈaʃslaʃ bˈiː"),
+    ("en", "http://x.com", "ˌeɪtʃtiːtiːpˈiː ˈɛks dˈɒt kˈɒm"),
 ])
-def test_a_slash_inside_a_symbol_run_stays_its_own_word(lang, text, want):
+def test_a_slash_inside_a_symbol_run_is_spoken(lang, text, want):
     assert G2P(lang).phonemize(text) == want
+
+
+# A symbol that the voice does not name is silent when the first word of its English
+# $textmode replacement has no dictionary flags ("less", "times", "infinity"). English
+# names whose first word has flags ("not", "a", "plus", "up") are spoken in English.
+UNTRANSLATED_SYMBOL_CASES = [
+    ("ca", "a ≤ b", "ə βˈe"),
+    ("es", "a ≤ b", "a βˈe"),
+    ("it", "a ≤ b", "a minˈore ˌo ʊɡwˈale bˈi"),
+    ("pt", "a ≤ b", "ɐ bˈe"),
+    ("fr", "a ≤ b", "a bˈe"),
+    ("fr", "a → b", "a bˈe"),
+    ("fr", "a № b", "a bˈe"),
+    ("fr", "a ≠ b", "a (en)nˌɒt ˈiːkwəl tʊ(fr) bˈe"),
+    ("pl", "a ≤ b", "a bˈɛ"),
+    ("sv", "a ≤ b", "ˈɑː bˈeː"),
+    ("tr", "a ≤ b", "ˈa bˈe"),
+    ("da", "a ≤ b", "ˈa bˈe"),
+    ("fi", "a ≤ b", "ˈaː bˈeː"),
+    ("ro", "a ≤ b", "a bˈe"),
+    ("hr", "a ≤ b", "æ bˈə"),
+    ("sk", "a ≤ b", "a bˈeː"),
+    ("lt", "a ≤ b", "ˈa bʲˈee"),
+    ("eu", "a ≤ b", "a βˈe"),
+    ("fo", "a ≤ b", "ˈa bˈɛː"),
+]
+
+
+@pytest.mark.parametrize("lang,text,want", UNTRANSLATED_SYMBOL_CASES)
+def test_untranslated_symbol(lang, text, want):
+    assert G2P(lang).phonemize(text) == want
+
+
+@pytest.mark.parametrize("lang,text,want", UNTRANSLATED_SYMBOL_CASES)
+def test_untranslated_symbol_matches_oracle(oracle, lang, text, want):
+    assert oracle(text, lang) == want

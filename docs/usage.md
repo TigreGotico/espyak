@@ -3,7 +3,7 @@
 covers: how to install espyak, call G2P.phonemize and G2P.render, pick a dialect variant, use the espyak command and compare with espeak-ng
 source: espyak/api.py:G2P, espyak/__main__.py, espyak/voice.py
 generated: no
-verify: python -c 'from espyak import G2P; g=G2P("en"); assert g.phonemize("hello world")=="həlˈəʊ wˈɜːld"; assert g.phonemize("cat",ipa=False)=="k\x27at"; assert G2P("pt-br").phonemize("dia")=="dʒˈiæ"; assert g.render("h@l\x27oU")=="həlˈəʊ"; assert G2P("es").phonemize("buenos días")=="bwˈenos dˈias"'
+verify: python -c 'from espyak import G2P; g=G2P("en"); assert g.phonemize("hello world")=="həlˈəʊ wˈɜːld"; assert g.phonemize("cat",ipa=False)=="k\x27at"; assert G2P("pt-br").phonemize("dia")=="dʒˈiæ"; assert g.render("h@l\x27oU")=="həlˈəʊ"; assert G2P("es").phonemize("buenos días")=="bwˈenos ðˈias"'
 see: about.md
 -->
 
@@ -23,7 +23,7 @@ print(G2P("es").phonemize("buenos días"))
 ```text
 həlˈəʊ wˈɜːld
 h@l'oU w'3:ld
-bwˈenos dˈias
+bwˈenos ðˈias
 ```
 
 ## Steps
@@ -175,18 +175,18 @@ prʲivʲˈet
 ```bash
 espeak-ng -q --ipa -v es "díganme"
 espyak -v es "díganme"
-espeak-ng -q --ipa -v es "buenos días"
-espyak -v es "buenos días"
+espeak-ng -q --ipa -v es "5º"
+espyak -v es "5º"
 ```
 
 ```text
 dˈiɣanme
 dˈiɣanme
-bwˈenos ðˈias
-bwˈenos dˈias
+kintˈo
+kˈinto
 ```
 
-In `buenos días` espeak-ng gives `ð` for the `d` of `días`, and `espyak` gives `d`, in the default engine and with `force_compat=True`. `test/parity_audit.py` compares every dictionary headword of each language with the espeak-ng binary and prints a per-language table. No result file is committed, so this documentation states no agreement figure. To report a difference, open an issue with the language, the input and both outputs.
+`espyak` stresses the ordinal `5º` on another syllable, in the default engine and with `force_compat=True`. [Remaining gaps](remaining-gaps.md) lists the known differences. `test/parity_audit.py` compares every dictionary headword of each language with the espeak-ng binary and prints a per-language table. No result file is committed, so this documentation states no agreement figure. To report a difference, open an issue with the language, the input and both outputs.
 
 ## Examples
 

@@ -53,13 +53,15 @@ _TYPE_KEYWORDS = {
 
 
 # program statement keywords captured for the phoneme-program interpreter (P1b).
-# Synthesis-only statements (FMT/WAV/Vowelin/Vowelout/formants) are intentionally NOT
-# captured — they don't affect the translation-time phoneme string.
+# Synthesis-only statements (Vowelin/Vowelout/formants) are intentionally NOT captured — they
+# don't affect the translation-time phoneme string. FMT and WAV are captured because they end
+# the program (synthdata.c: "FMT() and WAV() imply Return"). ELSEIF is another spelling of ELIF;
+# only espyak.phoneme_list reads it as such, the word-level interpreter skips it.
 _PROGRAM_KEYWORDS = {
-    "IF", "ELIF", "ELSE", "ENDIF",
+    "IF", "ELIF", "ELSEIF", "ELSE", "ENDIF",
     "ChangePhoneme", "InsertPhoneme", "IfNextVowelAppend", "AppendPhoneme",
     "ChangeIfDiminished", "ChangeIfUnstressed", "ChangeIfNotStressed",
-    "ChangeIfStressed", "CALL", "RETURN",
+    "ChangeIfStressed", "CALL", "RETURN", "ChangeNextPhoneme", "FMT", "WAV",
 }
 
 
@@ -526,8 +528,8 @@ class PhonemeSource:
                         if target is not None and target.type != phINVALID:
                             ph.type = target.type
                             ph.flags |= {f for f in target.flags
-                                         if f in ("unstressed", "nonsyllabic", "long",
-                                                  "palatal")}
+                                         if f in ("unstressed", "nonsyllabic", "long", "palatal",
+                                                  "vcd", "sib", "sibilant", "rhotic")}
                             # ph_dutch b/d/z are an assimilation program + `CALL base1/b`; inherit
                             # the called phoneme's voicing-switch/place/ipa so b stays a voiced stop
                             # with switch p -> nl word-final devoicing (heb->hɛp) works.
