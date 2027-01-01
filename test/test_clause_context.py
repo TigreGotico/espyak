@@ -176,6 +176,41 @@ LARGE_NUMBERS = [
     ("en", "1,000,000,000,000,000,000,000,000,000,000,000", "wˈɒn θˈaʊzənd nɒnˈɪliən"),
 ]
 
+# A symbol that only English names. espeak-ng switches to English when the first word of the name has
+# flags in the English dictionary ("not sign", "plus or minus"), and else says nothing ("less or
+# equal to", "times").
+ENGLISH_SYMBOLS = [
+    ("ca", "a × b", "ə βˈe"),
+    ("es", "a × b", "a βˈe"),
+    ("it", "a × b", "a bˈi"),
+    ("pt", "a ≤ b", "ɐ bˈe"),
+    ("fr", "a ≤ b", "a bˈe"),
+    ("fr", "a → b", "a bˈe"),
+    ("fr", "a № b", "a bˈe"),
+    ("fr", "≤", ""),
+    ("pl", "a ≤ b", "a bˈɛ"),
+    ("sv", "a ≤ b", "ˈɑː bˈeː"),
+    ("tr", "a ≤ b", "ˈa bˈe"),
+    ("da", "a ≤ b", "ˈa bˈe"),
+    ("fi", "a ≤ b", "ˈaː bˈeː"),
+    ("ro", "a ≤ b", "a bˈe"),
+    ("hr", "a ≤ b", "æ bˈə"),
+    ("sk", "a → b", "a bˈeː"),
+    ("lt", "a ≤ b", "ˈa bʲˈee"),
+    ("eu", "a ≤ b", "a βˈe"),
+    ("fo", "a → b", "ˈa bˈɛː"),
+    ("el", "a ≤ b", "(en)ˈeɪ bˈiː(el)"),
+    ("es", "a ¬ b", "a nˈot βˈe"),
+    ("da", "a ± b", "ˈa (en)plˈʌs ɔː mˈaɪnəs(da) bˈe"),
+]
+
+# More characters that end a clause, among them the Greek question mark (U+037E).
+CLAUSE_MARKS = [
+    ("fr", "Vrai \u2757 Oui \u2753 Non", "vʁˈɛ wˈi nˈɔ̃"),
+    ("es", "sí \u203c no", "sˈi nˈo"),
+    ("el", "τι\u037e όχι", "tˈi ˈoçi"),
+]
+
 OTHER_SCRIPTS = [
     ("it", "ж", "tʃɪrˈillɪko(ru)ʒˈɛ(it)"),
     ("fr", "ж", "(en)sɪɹˈɪlɪkʒˈɛː(fr)"),
@@ -192,7 +227,7 @@ PHONEME_INPUT = [
 
 CASES = (FRENCH_LIAISON + FRENCH_BEFORE_CONSONANT + FRENCH_HYPHENS
          + FRENCH_CONTEXT + ENGLISH_CONTEXT + OTHER_LANGUAGES
-         + NUMBERS + SYMBOLS + OTHER_SCRIPTS + PHONEME_INPUT)
+         + NUMBERS + SYMBOLS + ENGLISH_SYMBOLS + CLAUSE_MARKS + OTHER_SCRIPTS + PHONEME_INPUT)
 
 
 @pytest.mark.parametrize("lang,text,want", CASES)
@@ -203,6 +238,11 @@ def test_reads_the_clause(lang: str, text: str, want: str) -> None:
 @pytest.mark.parametrize("lang,text,want", CASES)
 def test_matches_oracle(oracle, lang: str, text: str, want: str) -> None:
     assert spoken(oracle(text, lang)) == want
+
+
+@pytest.mark.parametrize("lang,text,want", ENGLISH_SYMBOLS)
+def test_english_symbols_force_compat(lang: str, text: str, want: str) -> None:
+    assert spoken(G2P(lang, force_compat=True).phonemize(text)) == want
 
 
 @pytest.mark.parametrize("lang,text,want", ISSUE_22)
@@ -275,6 +315,17 @@ def test_notations(oracle) -> None:
     assert spoken(engine.phonemize("les enfants", ipa=False)) == spoken(
         oracle("les enfants", "fr", "x"))
     assert engine.phonemize("les amis", separator="_") == "l_e-_z a_m_ˈi"
+
+
+@pytest.mark.parametrize("lang,text,want", [
+    ("fr", "italie en France", "i_t_a_l_ˈi_ ɑ̃ f_ʁ_ˈɑ̃_s"),
+    ("en", "the apple tree", "ð_ɪ_ ˈa_p_əl t_ɹ_ˈiː"),
+    ("it", "gli amici", "ʎ_ɪ_ a_m_ˈi_tʃ_ɪ"),
+    ("ru", "добрый вечер", "d_ˈo_b__r_y_j vʲ_ˈe_tʃʲ_i_r"),
+])
+def test_separator_after_a_phoneme_without_text(lang: str, text: str, want: str) -> None:
+    """espeak-ng --sep=_ writes a separator also for a phoneme that has no text."""
+    assert spoken(g2p(lang).phonemize(text, separator="_")) == want
 
 
 def test_line_for_each_clause() -> None:

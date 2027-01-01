@@ -44,11 +44,22 @@ What still differs on the clause path:
 | el | `στ' αυτό` | `sˌiɣmatˈaf aftˈo` | `st aftˈo` | espeak-ng spells `στ'` |
 | hu | `Hm...` | `hˈaːˌɛmmpontpontpont` | `hˈaːˌɛmm` | espeak-ng names the dots of an ellipsis |
 | uk | `Hm...` | `(en)ˌeɪtʃˈɛm(uk)trˈe krˈapkɪ` | `(en)ˌeɪtʃˈɛm(uk)` | the same |
-| es | `a×b` | `a βˈe` | `a (en)tˈaɪmz(es) bˈe` | espeak-ng loses the replacement text of a symbol it takes from English |
-| it | `a×b` | `a bˈi` | `a (en)tˈaɪmz(it) bˈi` | the same |
-| ca | `a×b` | `ə βˈe` | `ə (en)tˈaɪmz(ca) bˈe` | the same |
 | fr | `ա` | `(en)ɑːmˈiːniən(fr)ˈaː` | `(en)ɑːmˈiːniən(hy)ˈaː(fr)` | two switches of language next to each other: espeak-ng reads the letter with the phonemes of the voice |
 | de | `aneinander` | `ˌan1aɪnˈandɜ` | `ˌanaɪnˈandɜ` | a typing error in `de_list` (`an1aIn`); espyak leaves the `1` out |
+| de | `am 12.,` | `am tsvˈœlf` | `am tsvˈœlftə` | the dot of an ordinal before a comma that ends the text or the line |
+| de | `a ❗️ b` | `ˈɑː bˈeː` | `ˈɑː rˈoːtəs ˈaʊsrˌuːfeːtsˌaɪçən bˈeː` | a mark that ends a clause, with a variation selector (U+FE0F) after it |
+| en | `etc..com` | `ɛtsˈɛtɹə dˈɒt kˈɒm` | `ɛtsˈɛtɹə dˈɒt dˈɒt kˈɒm` | espeak-ng says one of the two dots |
+| en | `….eu` | `ˌiːjˈuː` | `dˈɒt ˌiːjˈuː` | espeak-ng does not say a dot after an ellipsis |
+| it | `c.c. è` | `tʃˌitʃˌiˌeːɡrˈave` | `tʃˌitʃˌiˈɛː` | espeak-ng reads `è` as a letter of the abbreviation |
+| nl | `NÚ is het` | `ˌɛnyˈaːixˌy ɪs hət` | `ˌɛnˌyˈaːixˌy ɪs hət` | the stress of a spelled word with an accent |
+| fr | `çgt`, `bçd` | `sˌesedˌijʒˌetˈe` | `sʒˌetˈe` | espeak-ng says "cédille" when it spells a group of letters with `ç` |
+| pt | `©` | `sˈimbulʊ dɨ(base)` | `sˈimbulʊ dɨ ɨŋ` | a replacement text that holds an English word; fr `⚽` is the same |
+| uk | `½` | `(en)a hˈɑːf(uk)` | `(en)ɐ hˈɑːf(uk)` | the English "a" in the name of a symbol; `¼`, `µ`, `ª` and `º` are the same |
+| bg, el, ru, uk | `aµb` | `(en) ˈeɪ mˈaɪkɹəʊ…` | `(en)ˈeɪ mˈaɪkɹəʊ…` | a space after the first switch of language |
+
+A symbol that only English names (`≤`, `→`, `№`) follows espeak-ng, which says some of these names and not the others. It asks whether the English entry has dictionary flags, and the flags of a replacement text are those of its first word. So `a ¬ b` ("not sign") has a name and `a ≤ b` ("less or equal to") has none.
+
+The program reads each line of its standard input as a text of its own, and a text in an argument as a whole. espyak does as it does with an argument: `les⏎enfants` has its liaison.
 
 `test/test_known_mismatches.py` holds the main cases.
 

@@ -28,12 +28,13 @@ _SENTENCE_TYPES = (PERIOD, QUESTION, EXCLAMATION, PARAGRAPH, EOF)
 # clause_type_from_codepoint: character -> (clause type, "a space after it is optional")
 _TERMINATORS: Dict[str, Tuple[str, bool]] = {}
 for _chars, _type, _optional in (
-        (".۔։", PERIOD, False), ("。｡．।", PERIOD, True),
-        ("?؟;", QUESTION, False), ("？", QUESTION, True),
-        ("!", EXCLAMATION, False), ("！", EXCLAMATION, True),
-        (",،", COMMA, False), ("、，", COMMA, True),
-        (":", COLON, False), ("：", COLON, True),
-        (";؛–—⸺⸻", SEMICOLON, False), ("；…⋮⋯⋰⋱¿¡", SEMICOLON, True)):
+        (".\u06d4\uff61", PERIOD, False), ("\u0589\u3002\uff0e\u0964", PERIOD, True),
+        ("?\u061f\u037e\u2047\u2753\u2754", QUESTION, False), ("\uff1f", QUESTION, True),
+        ("!\u203c\u2755\u2757\u2762\u2763", EXCLAMATION, False), ("\uff01", EXCLAMATION, True),
+        (",\u060c", COMMA, False), ("\u3001\uff0c", COMMA, True),
+        (":", COLON, False), ("\uff1a", COLON, True),
+        (";\u061b\u0387\u2013\u2014\u2e3a\u2e3b", SEMICOLON, False),
+        ("\uff1b\u2026\u22ee\u22ef\u22f0\u22f1\u00bf\u00a1", SEMICOLON, True)):
     for _c in _chars:
         _TERMINATORS[_c] = (_type, _optional)
 

@@ -15,8 +15,14 @@ CASES = [
     ("hu", "3-as", "the short form of a number before a suffix"),
     ("lt", "47", "t and the next s are read as one phoneme"),
     ("el", "στ' αυτό", "the oracle spells στ'"),
-    ("es", "a×b", "the oracle loses the name it takes from English"),
     ("hu", "Hm...", "the oracle names the dots of an ellipsis"),
+    ("en", "etc..com", "the oracle says one of two dots inside a word"),
+    ("en", "….eu", "the oracle does not say a dot after an ellipsis"),
+    ("it", "c.c. è", "the oracle reads the word after an abbreviation as a letter"),
+    ("nl", "NÚ is het", "the stress of a word in capitals with an accent"),
+    ("fr", "çgt", "the oracle says the cedilla of a spelled ç"),
+    ("de", "am 12.,", "the dot of an ordinal at the end of a text"),
+    ("pt", "©", "a replacement text that holds an English word"),
 ]
 
 

@@ -900,7 +900,13 @@ class ClauseTranslator:
         return ph
 
     def _symbol(self, name: str, switched: bool = False) -> str:
-        """Lookup: the phonemes of a dictionary entry, without the context of a clause.
+        """The phonemes of a dictionary entry, without the context of a clause (_symbol_entry)."""
+        return self._symbol_entry(name, switched)[1]
+
+    def _symbol_entry(self, name: str, switched: bool = False) -> Tuple[int, str]:
+        """Port of Lookup (dictionary.c:2845): (dictionary flags, phonemes) of an entry, without the
+        context of a clause. The flags of an entry that gives a replacement text are those of the
+        first word of that text, and they are 0 when that word is not in the dictionary.
         `switched` says that another language asks, which leaves $native entries out."""
         ctx = LookupContext(dict_condition=self.tr.dict_condition, first_word=False,
                             expect_verb=self.tr.expect_verb, expect_verb_s=self.expect_verb_s,
@@ -908,15 +914,15 @@ class ClauseTranslator:
                             sentence=self.is_sentence, switched=switched or self.switched)
         entry = self.dict.lookup_entry(name, ctx) if self.dict.has_exact(name) else None
         if entry is None or not entry[0]:
-            return ""
+            return 0, ""
         if entry[1] & K.FLAG_TEXTMODE:
             text = _Buffer(list("\0  " + entry[0] + " \0"))
             saved = self.word_phonemes, self.skipwords
-            self._translate(text, 3, [Word(3)], 0, True)
+            flags = self._translate(text, 3, [Word(3)], 0, True)[0]
             ph = self.word_phonemes
             self.word_phonemes, self.skipwords = saved
-            return ph
-        return entry[0]
+            return flags, ph
+        return entry[1] | K.FLAG_FOUND, entry[0]
 
     # -- letters ------------------------------------------------------------------------------
 
@@ -928,13 +934,15 @@ class ClauseTranslator:
             return self._symbol("_" + c)
         if no_group and is_bracket(c):
             self.pre_pause = max(self.pre_pause, 4)
-        name = self._symbol(c)
-        if name or self.english or self._symbol("_" + c):
+        flags, name = self._symbol_entry(c)
+        if flags or self.english or self._symbol_entry("_" + c)[0]:
             return name
+        # English says the name only when its entry has flags: "not sign" for ¬, nothing for ≤, because
+        # "less" is not in the English dictionary
         english = self.g2p._switch_g2p("en")
-        if english is not None and english.clause_translator()._symbol(c, switched=True):
+        if english is not None and english.clause_translator()._symbol_entry(c, switched=True)[0]:
             return SWITCH
-        return ""
+        return name
 
     def _dotted_abbreviation(self, buf: _Buffer, pos: int) -> bool:
         """Port of CheckDottedAbbrev: join single letters separated by dots (`a . b . c`)."""

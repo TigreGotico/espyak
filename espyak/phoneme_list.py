@@ -689,7 +689,8 @@ class ClausePhonemes:
                 out.append(" ")
             started = started or entry.sourceix
             if separator and j > 1 and (not entry.sourceix or separator == " "):
-                if body and not 0x2b0 <= ord(body[0]) <= 0x36f:
+                # a phoneme without text takes a separator too
+                if not (body and 0x2b0 <= ord(body[0]) <= 0x36f):
                     out.append(separator)
             if entry.synthflags & SFLAG_SYLLABLE and entry.stresslevel > 1:
                 level = min(entry.stresslevel, STRESS_IS_PRIORITY)
