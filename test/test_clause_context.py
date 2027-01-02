@@ -211,6 +211,15 @@ CLAUSE_MARKS = [
     ("el", "τι\u037e όχι", "tˈi ˈoçi"),
 ]
 
+# The name of an accented letter takes its own word stress (the end of LookupLetter, numbers.c).
+LETTER_NAMES = [
+    ("hu", "č", "tsˌeːpˈipɑ"),
+    ("hu", "ł", "ˌɛllˈaːthuːzaːʃ"),
+    ("hu", "œ", "lˌiɡɑtuːrɑoˈɛ"),
+    ("en", "ŝ", "ˌɛssˈɜːkəmflˌɛks"),
+    ("ca", "ŝ", "ˈesəsirkuɱflˌɛks"),
+]
+
 OTHER_SCRIPTS = [
     ("it", "ж", "tʃɪrˈillɪko(ru)ʒˈɛ(it)"),
     ("fr", "ж", "(en)sɪɹˈɪlɪkʒˈɛː(fr)"),
@@ -227,7 +236,7 @@ PHONEME_INPUT = [
 
 CASES = (FRENCH_LIAISON + FRENCH_BEFORE_CONSONANT + FRENCH_HYPHENS
          + FRENCH_CONTEXT + ENGLISH_CONTEXT + OTHER_LANGUAGES
-         + NUMBERS + SYMBOLS + ENGLISH_SYMBOLS + CLAUSE_MARKS + OTHER_SCRIPTS + PHONEME_INPUT)
+         + NUMBERS + SYMBOLS + ENGLISH_SYMBOLS + CLAUSE_MARKS + LETTER_NAMES + OTHER_SCRIPTS + PHONEME_INPUT)
 
 
 @pytest.mark.parametrize("lang,text,want", CASES)
@@ -323,6 +332,7 @@ def test_notations(oracle) -> None:
     ("fr", "italie en France", "i_t_a_l_ˈi_ ɑ̃ f_ʁ_ˈɑ̃_s"),
     ("en", "the apple tree", "ð_ɪ_ ˈa_p_əl t_ɹ_ˈiː"),
     ("it", "gli amici", "ʎ_ɪ_ a_m_ˈi_tʃ_ɪ"),
+    ("it", "Lo ha trovato?", "l_o_ a t__r_o_v_ˈa_t_o"),
     ("ru", "добрый вечер", "d_ˈo_b__r_y_j vʲ_ˈe_tʃʲ_i_r"),
 ])
 def test_separator_after_a_phoneme_without_text(lang: str, text: str, want: str) -> None:

@@ -1138,8 +1138,11 @@ class G2P:
             out.append(part)
         return "".join(out)
 
-    def _spell_accented_letter(self, ch):
+    def _spell_accented_letter(self, ch, stress=True):
         """Speak an accented letter as base-letter name + accent name(s) ($accent).
+
+        With *stress* false, a stroke letter or a ligature has no word stress yet, as
+        LookupAccentedLetter gives it: the clause path places the stress itself.
 
         Decomposes via Unicode NFD instead of porting espeak's letter_accents table."""
         acc_ctx = LookupContext(dict_condition=self._tr.dict_condition | self._SPELL_CONDITION)
@@ -1162,7 +1165,7 @@ class G2P:
                 else:
                     # stroke/bar single base: STRESS_2 base + accent name (as LETTER form)
                     composed = "," + base_phs[0] + anm
-                return set_word_stress(self._tr, composed, self._mnem, tonic=4)
+                return set_word_stress(self._tr, composed, self._mnem, tonic=4) if stress else composed
         decomp = unicodedata.normalize("NFD", ch)
         if len(decomp) < 2:
             return None

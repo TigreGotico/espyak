@@ -38,6 +38,9 @@ What still differs on the clause path:
 | lang | input | espeak-ng | espyak | cause |
 |------|-------|-----------|--------|-------|
 | es | `5º` | `kintˈo` | `kˈinto` | the stress of one ordinal |
+| ca | `què fer` | `kˈɛ fˈer` | `kˈɛ fˈe` | espyak drops the final `r` |
+| tr | `Irak` | `ɯɾˈak` | `iɾˈak` | the capital `I` of Turkish (`langopts.dotless_i`) is not ported |
+| fr | `tu⒑ la` | `tˈy lˈa-` | `ty lˈa-` | clause marks that are not ported, for example U+2488 to U+249B, U+FE50, U+FF64 and marks of other scripts |
 | fr | `21er` | `pʁəmjˈe` | `vɛ̃teˈœ̃ ˈe` | an irregular ending on a compound number |
 | hu | `3-as` | `hˈaːrmˌɑʃ` | `hˈaːromˌɑʃ` | the `e` variant of a number before a suffix (`hu_number_e`) is not ported |
 | lt | `47` | `…ɕimtʂeptʲiːnʲˈɪ` | `…ɕimtsʲeptʲiːnʲˈɪ` | `t` and the next `s;` are read as one phoneme |
