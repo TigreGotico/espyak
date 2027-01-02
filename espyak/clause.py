@@ -1095,8 +1095,8 @@ class ClauseTranslator:
                 tr._spelling = False
                 tr.unmatched = saved
         if not ph:
-            return self.g2p._spell_accented_letter(c) or ""
-        if ph.startswith(SWITCH):
+            ph = self.g2p._spell_accented_letter(c) or ""
+        if not ph or ph.startswith(SWITCH):
             return ph
         return set_word_stress(self.tr, ph, self.mnem, control=int(non_initial))
 
