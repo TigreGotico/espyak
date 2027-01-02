@@ -38,7 +38,7 @@ What still differs on the clause path:
 | lang | input | espeak-ng | espyak | cause |
 |------|-------|-----------|--------|-------|
 | es | `5º` | `kintˈo` | `kˈinto` | the stress of one ordinal |
-| ca | `què fer` | `kˈɛ fˈer` | `kˈɛ fˈe` | the silent final `r` after `què` |
+| ca | `què fer` | `kˈɛ fˈer` | `kˈɛ fˈe` | espyak drops the final `r` |
 | tr | `Irak` | `ɯɾˈak` | `iɾˈak` | the capital `I` of Turkish (`langopts.dotless_i`) is not ported |
 | fr | `tu⒑ la` | `tˈy lˈa-` | `ty lˈa-` | the rarer clause marks: U+2488 to U+249B, U+FE10 to U+FE57, U+FF64 and U+2029 |
 | fr | `21er` | `pʁəmjˈe` | `vɛ̃teˈœ̃ ˈe` | an irregular ending on a compound number |
