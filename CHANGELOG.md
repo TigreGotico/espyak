@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.1a1](https://github.com/TigreGotico/espyak/tree/0.1.1a1) (2027-01-02)
+
+[Full Changelog](https://github.com/TigreGotico/espyak/compare/0.1.0a1...0.1.1a1)
+
+**Closed issues:**
+
+- Seven inputs differ from the espeak-ng oracle [\#22](https://github.com/TigreGotico/espyak/issues/22)
+
+**Merged pull requests:**
+
+- fix: stress the names of accented letters and pause between Italian vowels [\#33](https://github.com/TigreGotico/espyak/pull/33) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix: translate whole clauses so French makes its liaisons [\#30](https://github.com/TigreGotico/espyak/pull/30) ([goldyfruit](https://github.com/goldyfruit))
+
 ## [0.1.0a1](https://github.com/TigreGotico/espyak/tree/0.1.0a1) (2026-12-22)
 
 [Full Changelog](https://github.com/TigreGotico/espyak/compare/0.0.5a3...0.1.0a1)
