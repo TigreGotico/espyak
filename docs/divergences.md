@@ -19,7 +19,7 @@ Two modes:
 
 - **`G2P(lang)` (default, `force_compat=False`)** - the linguistically correct G2P. It may
   deviate from espeak-ng exactly at the entries below.
-- **`G2P(lang, force_compat=True)`** - the mode that copies espeak-ng, bugs included. Some outputs still differ: `buenos días` (es) gives `d` where espeak-ng gives `ð`. The parity
+- **`G2P(lang, force_compat=True)`** - the mode that copies espeak-ng, bugs included. Some outputs still differ, see [Remaining gaps](remaining-gaps.md). The parity
   audit (`test/parity_audit.py`) runs in this mode, so "parity %" measures bug-exact
   fidelity.
 
@@ -180,6 +180,36 @@ and plain `-s` words (livros, casas) are unaffected in both modes.
 
 ---
 [← Architecture](architecture.md) · [Home](../README.md) · [Remaining gaps →](remaining-gaps.md)
+
+---
+
+## `native-digits` - espeak drops the decimal digits of other scripts
+
+**Languages:** every language of the clause path (`CLAUSE_LANGUAGES`)
+
+**Input → output (`en`):**
+
+| input | default (`espyak`, correct) | `force_compat` / espeak-ng |
+|-------|------------------------------|----------------------------|
+| `٥` (Arabic-Indic) | `fˈaɪv` | nothing |
+| `５` (full width) | `fˈaɪv` | nothing |
+| `१२` (Devanagari) | `twˈɛlv` | nothing |
+| `1२` | `twˈɛlv` | `wˈɒn` |
+
+**Who is correct:** espyak (default). These characters are digits, and a number that is not spoken is
+lost information.
+
+**Linguistic basis (authoritative source):** the Unicode Standard gives these characters the general
+category Nd (decimal number) and the numeric values 0 to 9 (chapter 4, section 4.6 *Numeric Value*,
+<https://www.unicode.org/versions/latest/>), so `१२` is the number 12.
+
+**Why espeak is wrong (evidence):** `NonAsciiNumber` (translateword.c) turns the digits of Arabic and
+Indic scripts into ASCII digits, so espeak means to speak them, but it is only called when a word is
+spelled. The number code tests `IsDigit09`, and the rules skip a character they do not know, so
+`espeak-ng -v en "٥"` prints an empty line.
+
+**Implementation:** `_ascii_digits` (`espyak/clause.py`) writes the digits as 0-9 before the clause is
+read. `[[phoneme input]]` is not changed. `force_compat` leaves the text as it is.
 
 ---
 [← Architecture](architecture.md) · [Home](index.md) · [Remaining gaps →](remaining-gaps.md)

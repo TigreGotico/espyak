@@ -47,6 +47,8 @@ LANGS = {
         # linking/intrusive r: a word ending in a non-rhotic vowel that historically carried r,
         # or one spelled with a final 'r', restores the ɹ before a following vowel-initial word.
         "linking_r": True,
+        "numbers": K.NUM_HUNDRED_AND | K.NUM_1900,  # 1984 = "nineteen hundred eighty four"
+        "max_digits": 33,
     },
     "eo": {
         "stress_rule": K.STRESSPOSN_2R,
@@ -105,14 +107,15 @@ LANGS = {
         "numbers": (K.NUM_SINGLE_STRESS | K.NUM_DECIMAL_COMMA | K.NUM_AND_UNITS
                     | K.NUM_OMIT_1_HUNDRED | K.NUM_OMIT_1_THOUSAND | K.NUM_DFRACTION_4),
     },
-    "de": {"trill_r_not_after_stop": True, "lopt_prefixes": True,
+    "de": {"trill_r_not_after_stop": True, "lopt_prefixes": True, "set_letter_vowel": "y",
+        "word_gap": 0x8, "vowel_pause": 0x30,
         "stress_rule": K.STRESSPOSN_1L,   # German: first syllable (set in tr_languages)
         "stress_flags": 0,
         "lopt_unpronouncable": 2,  # tr_languages.c L('d','e'): rules-based Unpronouncable2 (tsch ok)
         "extra_vowels": "äöü",
         "encoding": "iso-8859-1",
         "regression": 0x100,  # LOPT_REGRESSIVE_VOICING: devoice word-final obstruents (Auslautverhärtung)
-        # tr_languages.c L('d','e'). NUM_ALLOW_SPACE | NUM_ORDINAL_DOT | NUM_ROMAN unmodelled.
+        # tr_languages.c L('d','e'). NUM_ALLOW_SPACE and NUM_ORDINAL_DOT are added below.
         "numbers": K.NUM_SWAP_TENS | K.NUM_DECIMAL_COMMA,
     },
     "fr": {
@@ -123,9 +126,10 @@ LANGS = {
         "encoding": "iso-8859-1",
         # tr_languages.c L('f','r'). NUM_VIGESIMAL builds 70/90 from 60/80 + a teen
         # (soixante-dix, quatre-vingt-dix); NUM_SINGLE_STRESS keeps one primary in a compound.
-        # NUM_ALLOW_SPACE | NUM_NOPAUSE | NUM_ROMAN* are unmodelled.
+        # NUM_ALLOW_SPACE: thousands groups may be separated by spaces (10 000).
         "numbers": (K.NUM_SINGLE_STRESS | K.NUM_DECIMAL_COMMA | K.NUM_OMIT_1_HUNDRED
-                    | K.NUM_VIGESIMAL | K.NUM_DFRACTION_4),
+                    | K.NUM_VIGESIMAL | K.NUM_DFRACTION_4 | K.NUM_ALLOW_SPACE),
+        "set_letter_vowel": "y",
     },
     # South Slavic (tr_languages.c case L('s','r'), shared by hr/bs): initial stress,
     # spelling stress on the first letter. ph_croatian laxes a/i/u via ChangeIfNotStressed,
@@ -138,7 +142,8 @@ LANGS = {
            "regression": 0x3,  # LOPT_REGRESSIVE_VOICING (tr_languages.c L('s','r'), shared hr/bs)
            "max_initial_consonants": 5,  # tr_languages.c L('s','r')
            "spelling_stress": True, "extra_consonants": "čćšžđ", "unstress_u_words": True},
-    "hr": {"syllabic_consonants": "r", "stress_rule": K.STRESSPOSN_1L, "stress_flags": K.S_FINAL_NO_2, "dictrules": [1],
+    "hr": {"syllabic_consonants": "r", "set_letter_vowel": "yr",
+           "stress_rule": K.STRESSPOSN_1L, "stress_flags": K.S_FINAL_NO_2, "dictrules": [1],
            "regression": 0x3,  # LOPT_REGRESSIVE_VOICING (tr_languages.c L('s','r'), shared hr/bs)
            "max_initial_consonants": 5,  # tr_languages.c L('s','r')
            "spelling_stress": True, "extra_consonants": "čćšžđ", "unstress_u_words": True},
@@ -146,10 +151,13 @@ LANGS = {
            "regression": 0x3,  # LOPT_REGRESSIVE_VOICING (tr_languages.c L('s','r'), shared hr/bs)
            "max_initial_consonants": 5,  # tr_languages.c L('s','r')
            "spelling_stress": True, "extra_consonants": "čćšžđ", "unstress_u_words": True},
-    "cs": {"syllabic_consonants": "rl", "stress_rule": K.STRESSPOSN_1L, "spelling_stress": True,
+    "cs": {"syllabic_consonants": "rl", "set_letter_vowel": "yr", "stress_rule": K.STRESSPOSN_1L, "spelling_stress": True,
            "stress_flags": K.S_FINAL_DIM_ONLY | K.S_FINAL_NO_2,  # no spurious final secondary
            "regression": 0x3,  # LOPT_REGRESSIVE_VOICING (však -> fʃak)
            "max_initial_consonants": 5,  # tr_languages.c L('c','s') (shared sk)
+           "combine_words": 4,  # LOPT_COMBINE_WORDS: `na stole` is one word
+           "reset_letter_bits": 0x20,
+           "set_letter_bits": [(K.LETTERGP_G, "bdgjlmnrvwzaeiouy")],
            # tr_languages.c L('c','s') runs SetLetterVowel(tr,'y') and SetLetterVowel(tr,'r'):
            # plain y and r count as vowel-LETTERS (group A), so the `K) l (K` (not-vowel context)
            # syllabic-l rule does NOT fire after them (byl -> bˈil, not the syllabic bˈil̩).
@@ -185,9 +193,12 @@ LANGS = {
     "io": {"stress_rule": K.STRESSPOSN_2R, "stress_flags": K.S_FINAL_DIM_ONLY | K.S_FINAL_NO_2},
     # Slovak: fixed initial stress (shares espeak's cs block). No config -> wrong 2R default
     # (alebo -> alˈebo instead of ˈalebo). Regressive voicing assimilation (však -> fʃak).
-    "sk": {"syllabic_consonants": "rl", "stress_rule": K.STRESSPOSN_1L, "spelling_stress": True,
+    "sk": {"syllabic_consonants": "rl", "set_letter_vowel": "yr", "stress_rule": K.STRESSPOSN_1L, "spelling_stress": True,
            "stress_flags": K.S_FINAL_DIM_ONLY | K.S_FINAL_NO_2, "regression": 0x03,
            "max_initial_consonants": 5,  # tr_languages.c L('c','s')/L('s','k')
+           "combine_words": 4,  # LOPT_COMBINE_WORDS: `na stole` is one word
+           "reset_letter_bits": 0x20,
+           "set_letter_bits": [(K.LETTERGP_G, "bdgjlmnrvwzaeiouy")],
            "extra_vowels": "áäéíóôúýyr", "extra_consonants": "čďľĺňŕšťž"},
     # fixed-initial-stress langs that had no config (-> wrong 2R default). espeak's per-lang
     # stress_rule (tr_languages.c); _list headwords are mostly dict-stressed so these were
@@ -198,9 +209,9 @@ LANGS = {
     "da": {"stress_rule": K.STRESSPOSN_1L, "extra_vowels": "y", "lopt_prefixes": True,
            # tr_languages.c L('d','a'): units-before-tens joined by "og" (NUM_SWAP_TENS),
            # "og" before hundreds (NUM_HUNDRED_AND), "hundrede" not "et hundrede"
-           # (NUM_OMIT_1_HUNDRED). NUM_ORDINAL_DOT | NUM_1900 | NUM_ROMAN* unmodelled.
+           # (NUM_OMIT_1_HUNDRED). NUM_ORDINAL_DOT is added below.
            "numbers": (K.NUM_DECIMAL_COMMA | K.NUM_SWAP_TENS | K.NUM_HUNDRED_AND
-                       | K.NUM_OMIT_1_HUNDRED)},
+                       | K.NUM_OMIT_1_HUNDRED | K.NUM_1900)},
     # Luxembourgish has no tr_languages.c block, so it keeps the NewTranslator defaults
     # (2R stress). Its lb_list defines the accented letters as bare `$accent` entries but
     # ships NO accent-name spellings (`_grv`/`_acu`/… absent). LookupLetterAccent therefore
@@ -230,9 +241,10 @@ LANGS = {
     # sv reads the fraction digit-by-digit; decimal separator is ',' (tr_languages.c L('s','v')).
     "sv": {"stress_rule": K.STRESSPOSN_1L, "extra_vowels": "y",
            # tr_languages.c L('s','v'): NUM_SINGLE_STRESS (tjugo+ett -> one primary).
-           # NUM_ALLOW_SPACE | NUM_1900 unmodelled.
-           "numbers": K.NUM_SINGLE_STRESS | K.NUM_DECIMAL_COMMA},
+           # NUM_ALLOW_SPACE is added below.
+           "numbers": K.NUM_SINGLE_STRESS | K.NUM_DECIMAL_COMMA | K.NUM_1900},
     "tr": {"stress_rule": K.STRESSPOSN_1RU, "stress_flags": K.S_NO_AUTO_2,
+           "param_suffix": 1,  # LOPT_SUFFIX (tr_languages.c L('t','r')): a suffix needs a stem
            "max_initial_consonants": 2,  # tr_languages.c L('t','r') (shared az)
            # tr_languages.c L('t','r') else-branch (not az): NUM_SINGLE_STRESS, NUM_OMIT_1_HUNDRED
            # ("yüz" not "bir yüz"), NUM_OMIT_1_THOUSAND ("bin" not "bir bin"). Fraction as a whole
@@ -249,7 +261,8 @@ LANGS = {
     # vowels), but the flags move stress off a final vowel (muaji -> mˈuaɪi).
     "sq": {"stress_rule": K.STRESSPOSN_1R, "extra_vowels": "y",
            "stress_flags": (K.S_FINAL_DIM_ONLY | K.S_FINAL_NO_2 | K.S_FINAL_VOWEL_UNSTRESSED)},
-    "hu": {"stress_rule": K.STRESSPOSN_1L, "spelling_stress": True,
+    "hu": {"stress_rule": K.STRESSPOSN_1L, "spelling_stress": True, "unstressed_wd1": 2,
+           "vowel_pause": 0x20,
            "stress_flags": K.S_FINAL_DIM_ONLY | K.S_FINAL_NO_2 | K.S_NO_AUTO_2
            | 0x8000 | K.S_HYPEN_UNSTRESS, "extra_vowels": "áéíóöőúüű",
            # hu reads the fraction as a whole cardinal plus a "tenths"/"hundredths"/… suffix
@@ -337,7 +350,7 @@ LANGS = {
            "extra_vowels": "ăâîșț",
            # tr_languages.c L('r','o'): NUM_AND_UNITS puts "și" between tens and units
            # (patruzeci și doi). Fraction as a whole cardinal when <=4 digits and no leading zero
-           # (NUM_DFRACTION_3). NUM_ALLOW_SPACE | NUM_ROMAN unmodelled.
+           # (NUM_DFRACTION_3). NUM_ALLOW_SPACE is added below.
            "numbers": (K.NUM_DECIMAL_COMMA | K.NUM_DFRACTION_3 | K.NUM_AND_UNITS)},
     "mk": {"stress_rule": K.STRESSPOSN_3R, "extra_consonants": "ѓќџљњ",  # antepenultimate
            "unstress_u_words": True},  # $u function words reduce despite the clause accent
@@ -374,6 +387,7 @@ LANGS = {
            "numbers": (K.NUM_HUNDRED_AND | K.NUM_DECIMAL_COMMA | K.NUM_DFRACTION_2
                        | K.NUM_AND_UNITS)},
     "nl": {"stress_rule": K.STRESSPOSN_1L, "extra_vowels": "äëïöüáéíóú",
+           "set_letter_vowel": "y", "vowel_pause": 0x30, "stress_flags": K.S_FIRST_PRIMARY,
            # espeak's nl stress_flags = S_FIRST_PRIMARY (tr_languages.c L('n','l')): keep the first
            # primary, drop later ones to secondary. Applied only to the number phrase here
            # (`num_stress_flags`) — a whole-language S_FIRST_PRIMARY would also demote the second
@@ -387,11 +401,12 @@ LANGS = {
            # tr_languages.c L('n','l'): units-before-tens joined by "en" (NUM_SWAP_TENS),
            # "honderd"/"duizend" not "een honderd"/"een duizend" (NUM_OMIT_1_HUNDRED |
            # NUM_OMIT_1_THOUSAND). Fraction digit-by-digit; decimal separator ','.
-           # NUM_ALLOW_SPACE | NUM_1900 | NUM_ORDINAL_DOT unmodelled.
+           # NUM_ALLOW_SPACE and NUM_ORDINAL_DOT are added below.
            "numbers": (K.NUM_DECIMAL_COMMA | K.NUM_SWAP_TENS | K.NUM_OMIT_1_HUNDRED
-                       | K.NUM_OMIT_1_THOUSAND)},
+                       | K.NUM_OMIT_1_THOUSAND | K.NUM_1900)},
     "pl": {"stress_rule": K.STRESSPOSN_2R, "extra_vowels": "ąćęłńóśźż",
            "stress_flags": K.S_FINAL_DIM_ONLY,  # mark unstressed final syllables diminished (tr_languages.c L('p','l'))
+           "combine_words": 4 | 0x100,  # LOPT_COMBINE_WORDS: `nie` and a short word marked $alt
            # SetLetterVowel(tr,'y') (tr_languages.c): Polish puts 'y' in vowel group A too
            # (default A = "aeiou", except y), so `A) ł (_` fires after y: był -> bˈɨw, not bˈɨ.
            "set_letter_bits": [(K.LETTERGP_A, "y"), (K.LETTERGP_VOWEL2, "y")],
@@ -487,6 +502,17 @@ LANGS["uk"]["letter_bits_codes"] = LANGS["uk"]["letter_bits_codes"] + [
 LANGS["bg"] = _cyrillic_config(K.STRESSPOSN_2R, regression=0x107)  # + word-final devoicing
 # LOPT_REDUCE=2 also for bg (tr_languages.c:578) and ru (Translator_Russian:1675).
 LANGS["bg"]["reduce_max_stress"] = True
+# tr_languages.c L('b','g'): SetLetterVowel(tr, 0x2a), ъ is a vowel and nothing else.
+LANGS["bg"]["letter_bits_codes"] = [
+    (_group, [_code for _code in _codes if _code != 0x2a])
+    for _group, _codes in LANGS["bg"]["letter_bits_codes"]
+] + [(K.LETTERGP_A, [0x2a]), (K.LETTERGP_VOWEL2, [0x2a])]
+# LOPT_UNPRONOUNCABLE: a first в is not counted (Translator_Russian and L('b','g')).
+for _l in ("ru", "uk", "bg"):
+    LANGS[_l]["lopt_unpronouncable"] = 0x432
+for _l in ("ru", "uk"):     # Translator_Russian
+    LANGS[_l]["max_initial_consonants"] = 5
+    LANGS[_l]["max_digits"] = 32
 LANGS["ru"]["reduce_max_stress"] = True
 # zle/ru voice `replace 03 a a#`: a $uN clause nucleus (могла $u2) must run the replace on its
 # natural (non-primary) stress before the intonation promotes the mark, so the final a -> a# (a),
@@ -516,6 +542,8 @@ def _greek_config(stress_rule, stress_flags):
 
 
 LANGS["el"] = _greek_config(K.STRESSPOSN_2R, K.S_FINAL_DIM_ONLY)
+LANGS["el"]["char_plus_apostrophe"] = "σ"   # σ' αυτό is one word
+LANGS["el"]["lopt_unpronouncable"] = 1  # no check for words that cannot be pronounced
 LANGS["el"]["u_clause_final"] = True  # 3+-syll $u words take the clause accent on the last syllable
 # tr_languages.c L('e','l'): NUM_SINGLE_STRESS (saranda+dio -> one primary). Fraction
 # digit-by-digit; decimal separator ','.
@@ -819,6 +847,12 @@ for _l in ("an", "it"):
     LANGS.setdefault(_l, {})["roman_suffix"] = "º"
 # numbers2 ordinal bits used by the Roman ordinal assembly (tr_languages.c es-block name2==an):
 # NUM2_ORDINAL_NO_AND drops the "y"/"e" between tens and units in an ordinal.
+# tr_languages.c L('e','s') / L('p','t'): the tens of an ordinal are ordinal too (21º)
+for _l in ("es", "ca", "el"):
+    LANGS[_l]["numbers2"] = LANGS[_l].get("numbers2", 0) | K.NUM2_MULTIPLE_ORDINAL | K.NUM2_ORDINAL_NO_AND
+LANGS.setdefault("pt", {})["numbers2"] = (K.NUM2_MULTIPLE_ORDINAL | K.NUM2_NO_TEEN_ORDINALS
+                                          | K.NUM2_ORDINAL_NO_AND)
+LANGS.setdefault("it", {})["numbers2"] = K.NUM2_NO_TEEN_ORDINALS
 LANGS.setdefault("an", {})["numbers2"] = LANGS.get("an", {}).get("numbers2", 0) | K.NUM2_ORDINAL_NO_AND
 
 # --- Armenian (tr_languages.c case L('h','y'), OFFSET_ARMENIAN 0x530) -----------------
@@ -891,6 +925,41 @@ ALPHABETS = (
 )
 
 
+# langopts.numbers of the languages of the clause path that had no entry above
+_ROMAN_BITS = K.NUM_ROMAN | K.NUM_ROMAN_CAPITALS | K.NUM_ROMAN_AFTER | K.NUM_ROMAN_ORDINAL
+for _l, _numbers in (
+        ("bg", K.NUM_DECIMAL_COMMA | K.NUM_OMIT_1_HUNDRED | K.NUM_HUNDRED_AND | K.NUM_AND_UNITS
+         | K.NUM_SINGLE_AND),
+        ("eu", K.NUM_SINGLE_STRESS | K.NUM_DECIMAL_COMMA | K.NUM_HUNDRED_AND | K.NUM_OMIT_1_HUNDRED
+         | K.NUM_OMIT_1_THOUSAND | K.NUM_VIGESIMAL),
+        ("hr", K.NUM_SINGLE_STRESS | K.NUM_HUNDRED_AND | K.NUM_OMIT_1_HUNDRED | K.NUM_DECIMAL_COMMA
+         | K.NUM_THOUS_SPACE | K.NUM_DFRACTION_2),
+        ("lt", K.NUM_DECIMAL_COMMA | K.NUM_OMIT_1_HUNDRED | K.NUM_DFRACTION_4),
+        ("sk", LANGS["cs"]["numbers"] | K.NUM_OMIT_1_HUNDRED),
+        ("uk", LANGS["ru"]["numbers"])):
+    LANGS[_l]["numbers"] = (LANGS[_l].get("numbers", 0) & _ROMAN_BITS) | (_numbers & ~_ROMAN_BITS)
+
+# Thousands written apart, 10 000 (NUM_ALLOW_SPACE), and the languages where a dot does not
+# separate them (langopts.thousands_sep). Only the clause path reads these.
+for _l in ("bg", "de", "fi", "hu", "nl", "pl", "ro", "sv"):
+    LANGS[_l]["numbers"] = LANGS[_l].get("numbers", K.NUM_HUNDRED_AND) | K.NUM_ALLOW_SPACE
+for _l in ("da", "de", "fi", "hu", "lt", "nl"):     # "12. juni" is an ordinal
+    LANGS[_l]["numbers"] |= K.NUM_ORDINAL_DOT
+LANGS["nl"]["ordinal_indicator"] = "e"
+for _l, _sep in (("hu", " "), ("hr", ""), ("cs", ""), ("sk", "")):
+    LANGS[_l]["thousands_sep"] = _sep
+
+LANGS["hr"]["our_alphabet"] = "_cyr"    # no "Cyrillic" before the letter names
+
+# translateword.c hex_letters: the names of a-f where the language has none
+HEX_LETTERS = {"a": "'e:j", "b": "b'i:", "c": "s'i:", "d": "d'i:", "e": "'i:", "f": "'ef"}
+
+# numbers.c derived_letters: a superscript or subscript letter is spoken as the letter itself.
+DERIVED_LETTERS = dict(zip(
+    "ª²³¹ºʰʱʲʳʴʵʶʷʸˀˁˠˡˢˣ⁰ⁱ⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿ₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₔₕₖₗₘₙₚₛₜ",
+    "a231ohɦjrɹɻʁwyʔʕɣlsx0i456789+-=()n0123456789+-=()aeoxəhklmnpst"))
+
+
 def alphabet_from_char(cp):
     """Port of AlphabetFromChar (tr_languages.c:97): the alphabets[] entry whose range
     contains `cp`, or None. Ranges are in ascending order; the first whose range_max >= cp
@@ -901,6 +970,18 @@ def alphabet_from_char(cp):
                 return (lo, hi, name, lang, flags)
             return None
     return None
+
+
+# Languages translated clause by clause (espyak.clause), the way espeak does it, so that a word can
+# depend on its neighbours: French liaison, the $verb/$noun/$past context, the linking r. Each was
+# measured against espeak-ng 1.52.0 on at least 400 sentences before it was added; the others still
+# translate word by word.
+CLAUSE_LANGUAGES = (
+    "bg", "ca", "cs", "da", "de", "el", "en", "es", "eu", "fi", "fo", "fr", "hr", "hu", "it", "lt",
+    "nl", "pl", "pt", "ro", "ru", "sk", "sv", "tr", "uk",
+)
+for _l in CLAUSE_LANGUAGES:
+    LANGS.setdefault(_l, {})["clause_phoneme_list"] = True
 
 
 def get_config(lang):

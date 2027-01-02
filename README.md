@@ -3,7 +3,7 @@
 covers: what espyak does, how to install it, one quickstart and the links into docs/
 source: espyak/api.py, docs/index.md
 generated: no
-verify: python -c 'from espyak import G2P; assert G2P("en").phonemize("hello world")=="həlˈəʊ wˈɜːld"; assert G2P("es").phonemize("buenos días")=="bwˈenos dˈias"; assert G2P("ru").phonemize("привет")=="prʲivʲˈet"'
+verify: python -c 'from espyak import G2P; assert G2P("en").phonemize("hello world")=="həlˈəʊ wˈɜːld"; assert G2P("es").phonemize("buenos días")=="bwˈenos ðˈias"; assert G2P("ru").phonemize("привет")=="prʲivʲˈet"'
 see: docs/index.md
 -->
 
@@ -32,11 +32,11 @@ print(G2P("ru").phonemize("привет"))
 ```text
 həlˈəʊ wˈɜːld
 h@l'oU w'3:ld
-bwˈenos dˈias
+bwˈenos ðˈias
 prʲivʲˈet
 ```
 
-`espyak` follows the espeak-ng 1.52.0 front end and differs from it in some outputs. For example, espeak-ng gives `bwˈenos ðˈias` for Spanish `buenos días`. [Usage](docs/usage.md#6-compare-with-espeak-ng) shows how to compare a word.
+`espyak` follows the espeak-ng 1.52.0 front end and differs from it in some outputs. For example, espeak-ng reads Spanish `5º` as `kintˈo` and `espyak` as `kˈinto`. [Usage](docs/usage.md#6-compare-with-espeak-ng) shows how to compare a word.
 
 ## Documentation
 

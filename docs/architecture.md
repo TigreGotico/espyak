@@ -1,9 +1,9 @@
 # Architecture
 <!-- agent-hint
 covers: the pipeline from text to phonemes, the module map, the rules that decide fidelity to espeak-ng, and the test harnesses
-source: espyak/api.py, espyak/dictionary.py, espyak/render.py, test/parity_audit.py
+source: espyak/api.py, espyak/clause.py, espyak/dictionary.py, espyak/render.py, test/parity_audit.py
 generated: no
-verify: for f in api constants data_paths phoneme_tab rule_compiler dictionary phoneme_program language_data voice numbers render __main__; do test -f espyak/$f.py || exit 1; done; test -f test/sweep.py && test -f test/corpus_sweep.py && test -f test/parity_audit.py
+verify: for f in api constants data_paths phoneme_tab rule_compiler dictionary phoneme_program language_data voice numbers render clause clause_text phoneme_list __main__; do test -f espyak/$f.py || exit 1; done; test -f test/sweep.py && test -f test/corpus_sweep.py && test -f test/parity_audit.py
 see: divergences.md
 -->
 
@@ -30,6 +30,30 @@ phoneme programs   (ChangePhoneme / InsertPhoneme, prevPh/nextPh predicates, App
 render → IPA / Kirshenbaum / stress / tie / separator
 ```
 
+### Clause path
+
+The languages of `CLAUSE_LANGUAGES` (`language_data.py`: `bg ca cs da de el en es eu fi fo fr hr hu it lt nl pl pt ro ru sk sv tr uk`, and their variants) go through the clause pipeline of espeak-ng:
+
+```
+text
+ │  clause_text.read_clauses   (ReadClause)
+ ▼
+clause ── clause_text.split_words ──► one word buffer + word flags
+ ▼
+clause.ClauseTranslator        word by word, with the buffer around the word and the state of the clause
+ │  $verbf/$nounf/$pastf, $atend/$atstart, multi-word entries, rules that read the next word
+ ▼
+one phoneme list for the clause
+ ▼
+phoneme_list.ClausePhonemes    regressive voicing, voice `replace`, phoneme programs, clause tonic
+ ▼
+IPA / Kirshenbaum / stress / tie / separator
+```
+
+A phoneme program can test the first phoneme of the next word there. French liaison depends on it: `z#`, `t#` or `n#` is spoken before a vowel and dropped before a consonant. `[[...]]` in the text holds phonemes, as in the `espeak-ng` program.
+
+The other languages use the word-by-word pipeline above. To move a language to the clause path, add it to `CLAUSE_LANGUAGES` and compare a few hundred sentences with the oracle first: its `langopts` must be complete.
+
 ## Module map
 
 | module | ports (espeak-ng) | responsibility |
@@ -41,6 +65,9 @@ render → IPA / Kirshenbaum / stress / tie / separator
 | `dictionary.py` | `dictionary.c` | `LookupDict2`, `TranslateRules`, `MatchRule` (the scoring state machine), `SetWordStress`, endings, `GetVowelStress` |
 | `phoneme_program.py` | `phonemelist.c` programs | `ChangePhoneme`/`InsertPhoneme`/`AppendPhoneme`, `prevPh`/`nextPh` conditions, place/voicing predicates |
 | `language_data.py` | `tr_languages.c` + `lang/` voice files | per-language translator config: stress rule/flags, letter bits, conditions, number system |
+| `clause_text.py` | `readclause.c`, `translate.c` tokeniser | split text into clauses, and a clause into the word buffer and the word flags |
+| `clause.py` | `translate.c` `TranslateClause`, `translateword.c` | translate the words of a clause in their context and add them to one phoneme list |
+| `phoneme_list.py` | `phonemelist.c`, `synthdata.c` `InterpretPhoneme`, `intonation.c` (stress only) | `MakePhonemeList`: voicing, replacements and phoneme programs over the whole clause |
 | `voice.py` | `voices.c` `LoadVoice` | sub-dialect VARIANT loader - a `pt-br`/`en-us`/`es-419`/… voice file layers a phoneme table, `dictrules` conditionals and `replace`s over its shared base language |
 | `numbers.py` | `numbers.c` | `TranslateNumber` + ordinals/fractions/romans, decimal-comma, lakh/crore, CJK myriads |
 | `render.py` | `dictionary.c` output path | `WritePhMnemonic` + `GetTranslatedPhonemeString` → IPA / Kirshenbaum / stress / tie / separator |

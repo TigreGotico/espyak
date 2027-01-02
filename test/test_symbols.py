@@ -61,8 +61,8 @@ def test_slash_still_isolated(oracle, lang, text):
 @pytest.mark.parametrize("lang,text,want", [
     ("pt", "a//b", "ɐ bˈe"),
     ("pt", "a/=b", "ɐ iɡwˈɐl bˈe"),
-    ("en", "a//b", "ɐ slˈaʃ slˈaʃ bˈiː"),
-    ("en", "http://x.com", "ˌeɪtʃtˌiːtˌiːpˈiː slˈaʃ slˈaʃ ksdˈɒtkɒm"),
+    ("en", "a//b", "ɐ slˈaʃslaʃ bˈiː"),
+    ("en", "http://x.com", "ˌeɪtʃtiːtiːpˈiː ˈɛks dˈɒt kˈɒm"),
 ])
-def test_a_slash_inside_a_symbol_run_stays_its_own_word(lang, text, want):
+def test_a_slash_inside_a_symbol_run_is_spoken(lang, text, want):
     assert G2P(lang).phonemize(text) == want

@@ -24,7 +24,7 @@ print(G2P("es").phonemize("buenos días"))
 
 ```text
 həlˈəʊ wˈɜːld
-bwˈenos dˈias
+bwˈenos ðˈias
 ```
 
 ## Pages

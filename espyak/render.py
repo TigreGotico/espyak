@@ -252,7 +252,12 @@ def write_ph_mnemonic(ph, use_ipa, plist_entry=None):
                 p = p[1:]  # leading flags byte
             # '|' is a no-tie barrier, dropped from plain output
             return p.replace("|", "")
+    return mnemonic_text(ph, use_ipa)
 
+
+def mnemonic_text(ph, use_ipa):
+    """The written form of a phoneme that has no `ipa` string: its mnemonic, converted from
+    Kirshenbaum to IPA when `use_ipa` is set (second half of WritePhMnemonic)."""
     out = []
     first = True
     for ch in ph.mnemonic:

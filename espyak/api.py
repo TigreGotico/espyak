@@ -357,6 +357,7 @@ class G2P:
             # voice-file `dictrules` are authoritative; union with any hardcoded config value.
             merged = sorted(set(self._config.get("dictrules", ())) | set(self._voice_dictrules))
             self._config = {**self._config, "dictrules": merged}
+        self._clause = None  # clause-level translator, made on first use
         self._interp.reduce_max_stress = bool(self._config.get("reduce_max_stress"))
         self._plist_by_output = {}
         self._rules = RuleSet.compile_file(data_paths.rules_path(dict_name))
@@ -1476,6 +1477,10 @@ class G2P:
                         f"alphabet={alphabet!r} needs scriptconv (Python 3.10 or later). "
                         "Install it with: pip install 'espyak[scriptconv]'"
                     ) from e
+        if self._config.get("clause_phoneme_list"):
+            result = self.clause_translator().phonemize(text, ipa=ipa, tie=tie,
+                                                        separator=separator)
+            return _sc_convert(result, "ipa", _post_convert) if _post_convert else result
         # Malayalam chillu: base consonant + virama + ZWJ is the atomic chillu (a dead
         # consonant). espeak normalises the sequence to the atomic char so the la+virama rules
         # (ി (ल्K -> I) don't mis-fire, then breaks after it. Map + break: നിര്‍ഝ -> നിർ ഝ ->
@@ -2932,6 +2937,13 @@ class G2P:
         # and its rule-translated remainder are stressed in SEPARATE domains, so both keep a primary
         # (ca Mgfca -> ˈeməkfkˈa). A post-render global reduction would wrongly merge those domains.
         return result
+
+    def clause_translator(self):
+        """The clause-level translator of this language (see :mod:`espyak.clause`)."""
+        if self._clause is None:
+            from espyak.clause import ClauseTranslator
+            self._clause = ClauseTranslator(self)
+        return self._clause
 
     _SWITCH_CACHE = {}
 
