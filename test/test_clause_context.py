@@ -214,6 +214,8 @@ CLAUSE_MARKS = [
 # The name of an accented letter takes its own word stress (the end of LookupLetter, numbers.c).
 LETTER_NAMES = [
     ("hu", "č", "tsˌeːpˈipɑ"),
+    ("hu", "ł", "ˌɛllˈaːthuːzaːʃ"),
+    ("hu", "œ", "lˌiɡɑtuːrɑoˈɛ"),
     ("en", "ŝ", "ˌɛssˈɜːkəmflˌɛks"),
     ("ca", "ŝ", "ˈesəsirkuɱflˌɛks"),
 ]

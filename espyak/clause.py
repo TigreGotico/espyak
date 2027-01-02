@@ -870,7 +870,7 @@ class ClauseTranslator:
         else:
             self.repeat_count = 0
         if not ph and flags[1] & K.FLAG_ACCENT:
-            ph = self.g2p._spell_accented_letter(word.lstrip("_")[:1]) or ""
+            ph = self.g2p._spell_accented_letter(word.lstrip("_")[:1], stress=False) or ""
         if not ph and len(word) >= 2:
             # the stem without the 'e' that remove_ending() added, or with a single consonant
             if (end_flags & K.FLAG_SUFX_E_ADDED and word[-1] == "e"
@@ -1095,7 +1095,7 @@ class ClauseTranslator:
                 tr._spelling = False
                 tr.unmatched = saved
         if not ph:
-            ph = self.g2p._spell_accented_letter(c) or ""
+            ph = self.g2p._spell_accented_letter(c, stress=False) or ""
         if not ph or ph.startswith(SWITCH):
             return ph
         return set_word_stress(self.tr, ph, self.mnem, control=int(non_initial))
